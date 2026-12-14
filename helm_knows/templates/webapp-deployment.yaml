@@ -32,7 +32,10 @@ spec:
       - name: {{ .Values.webapp.name }}
         env:
         - name: FLASK_SECRET
-          value: $MY_VALUE
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.webapp.flaskSecret }}
+              key: flaskSecret
         - name: NFL_API_URL
           value: {{ .Values.nflApi.url }}
         {{- if .Values.hydrowBroker.enabled }}
