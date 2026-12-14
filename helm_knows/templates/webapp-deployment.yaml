@@ -34,7 +34,7 @@ spec:
         - name: FLASK_SECRET
           valueFrom:
             secretKeyRef:
-              name: {{ .Values.webapp.flaskSecret }}
+              name: {{ .Values.hydrowBroker.hmacSecretName }}
               key: flaskSecret
         - name: NFL_API_URL
           value: {{ .Values.nflApi.url }}
