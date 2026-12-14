@@ -2,6 +2,7 @@ webapp:
   name: nickknows
   group: nickknows
   fqdn: nickknows.net
+  flaskSecret: flask-secret
   fqdnAliases:
     - www.nickknows.net
   extraTlsHosts:
