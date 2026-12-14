@@ -3,7 +3,7 @@ from flask.templating import render_template
 import os
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "celery blooody nick ski movie music know nfl"
+app.config["SECRET_KEY"] = os.environ.get('FLASK_SECRET')
 # In-cluster Service DNS by default; the public hostname is behind a
 # Cloudflare bot-challenge that 403s server-to-server requests. Override
 # via env for local dev.
