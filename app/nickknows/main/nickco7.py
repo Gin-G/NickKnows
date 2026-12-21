@@ -13,6 +13,7 @@ SCREENSHOTS = {
     'www.ratetheslopes.com': 'projects/ratetheslopes.png',
     'whokan.nickknows.net': 'projects/whokan.png',
     'skimoviesongs.com': 'projects/skimoviesongs.png',
+    'skitunes.nickknows.net': 'projects/skimoviesongs.png',
     'hydrow.nickknows.net': 'projects/hydrow-web.png',
     'ideabrd.nickknows.net': 'projects/ideabrd.png',
     'notebooks.nickknows.net': 'projects/notebook-web.png',

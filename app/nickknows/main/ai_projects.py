@@ -55,7 +55,7 @@ PROJECTS = [
         'summary': 'A searchable database of the songs used in ski and snowboard films, '
                    'with one-click export of any search into a real Spotify playlist.',
         'stack': ['Flask', 'Postgres', 'Spotify OAuth', 'Argo Rollouts'],
-        'live': 'https://skimoviesongs.com',
+        'live': 'https://skitunes.nickknows.net',  # until skimoviesongs.com's DNS moves to Cloudflare
         'repo': 'https://github.com/Gin-G/SkiTunes',
     },
     {
