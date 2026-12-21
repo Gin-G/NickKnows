@@ -1,6 +1,6 @@
-"""The AI Dev portfolio's FALLBACK list.
+"""The /nickco7 portfolio's FALLBACK list.
 
-/ai-dev reads the portfolio from IdeaBRD's public page (see ideabrd_client):
+/nickco7 reads the portfolio from IdeaBRD's public page (see ideabrd_client):
 flag an idea public in IdeaBRD and it appears there. This list renders only
 while IdeaBRD is unreachable or has nothing flagged public. Field notes:
 

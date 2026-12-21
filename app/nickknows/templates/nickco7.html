@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block title %}Nick CO | Nick Knows{% endblock %}
+{% block og_title %}Nick CO{% endblock %}
+{% block meta_description %}Nick CO: applications architected by Nick and developed with AI{% endblock %}
+{% block canonical %}{{ url_for('nickco7_projects') }}{% endblock %}
+
+{% block body_class %}nickco-page{% endblock %}
+
+{% block content %}
+<style>
+    /* Room for 8 cards on a very wide screen. The nav and footer share this
+       variable, so they stay lined up with the grid. */
+    .nickco-page { --content-width: 2540px; }
+    .nickco-page .content-section { margin: 0 auto; }
+    .nc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+    /* Hold at 4 through laptop sizes, then add columns only as whole 300px
+       cards fit (8 from about 2800px). */
+    @media (min-width: 1280px) { .nc-grid { grid-template-columns: repeat(4, 1fr); } }
+    @media (min-width: 2100px) { .nc-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+    .nc-header { text-align: center; padding-top: 120px; }
+    /* The logo file is pale grey on transparent with wide margins. Using it as a
+       mask crops the margins and colors it to suit light and dark mode. */
+    .nc-logo {
+        width: min(300px, 70vw); aspect-ratio: 620 / 510; margin: 0 auto var(--space-lg);
+        background: var(--highlight);
+        --nc-logo: url("{{ url_for('static', filename='projects/nickco7-logo.png') }}");
+        -webkit-mask: var(--nc-logo) 50% 50% / 165% auto no-repeat;
+        mask: var(--nc-logo) 50% 50% / 165% auto no-repeat;
+    }
+    .nc-header .page-header__subtitle { margin-left: auto; margin-right: auto; }
+    .nc-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm) var(--space-xl); margin-top: var(--space-lg); }
+    .nc-stat b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: 1; color: var(--highlight); }
+    .nc-stat span { font-size: 13px; color: var(--text-muted); }
+    .nc-filter { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); margin-bottom: var(--space-xl); }
+    .nc-filter button {
+        font: inherit; font-size: 13px; cursor: pointer; padding: 8px 14px;
+        border-radius: var(--radius-pill); background: transparent;
+        color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .nc-filter button:hover { border-color: var(--border-hover); color: var(--text); }
+    .nc-filter button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+    .nc-group { margin-bottom: var(--space-2xl); }
+    .nc-group[hidden] { display: none; }
+    .nc-group__title { font-family: var(--font-display); font-size: 32px; font-weight: 400; color: var(--highlight); }
+    .content-section .nc-group__blurb { font-size: 14px; margin-bottom: var(--space-lg); }
+    .nc-card { display: flex; flex-direction: column; }
+    .nc-card .interest-card__image { display: block; height: auto; aspect-ratio: 16 / 10; border-bottom: 1px solid var(--border); }
+    .nc-card .interest-card__image img { object-position: top; }
+    .nc-tile {
+        display: grid; place-items: center; height: 100%;
+        font-family: var(--font-display); font-size: 72px; color: var(--highlight);
+        background: color-mix(in srgb, var(--accent-2) 22%, var(--surface));
+    }
+    .nc-card__body { display: flex; flex-direction: column; gap: 12px; flex: 1; padding: 18px 20px 20px; }
+    .nc-card__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-sm); }
+    .nc-card__name { font-size: 18px; font-weight: 600; }
+    .nc-status { font-size: 12px; color: var(--text-muted); text-transform: capitalize; white-space: nowrap; }
+    .content-section .nc-card__summary { font-size: 14px; line-height: 1.6; flex: 1; }
+    .nc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nc-links { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); font-size: 14px; }
+    .nc-links a { color: var(--accent); font-weight: 500; padding: 4px 0; }
+    .nc-links a:hover { color: var(--accent-hover); text-decoration: underline; }
+    .nc-links span { color: var(--text-muted); padding: 4px 0; }
+
+    /* Phones: two compact cards across. */
+    @media (max-width: 560px) {
+        .nc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .nc-card__body { padding: 12px; gap: 8px; }
+        .nc-card__top { flex-direction: column; gap: 2px; }
+        .nc-card__name { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+        .content-section .nc-card__summary {
+            font-size: 13px; line-height: 1.5; flex: none;
+            display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+        }
+        .nc-tags { display: none; }
+        .nc-links { margin-top: auto; }
+        .nc-tile { font-size: 48px; }
+    }
+</style>
+
+<div class="page-header nc-header fade-in">
+    <h1><span class="nc-logo" role="img" aria-label="Nick CO 7" style="display: block;"></span></h1>
+    <p class="page-header__subtitle">Architected by Nick, developed with AI. Everything Nick CO has built so far.</p>
+    <div class="nc-stats">
+        <div class="nc-stat"><b>{{ total }}</b><span>Projects</span></div>
+        <div class="nc-stat"><b>{{ live_count }}</b><span>Live on the web</span></div>
+    </div>
+</div>
+
+<div class="content-section">
+    {% if groups|length > 1 %}
+    <div class="nc-filter" role="group" aria-label="Filter projects by area">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        {% for key, title, blurb, items in groups %}
+        <button type="button" data-filter="{{ key }}" aria-pressed="false">{{ title }}</button>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% for key, title, blurb, items in groups %}
+    <section class="nc-group" data-group="{{ key }}">
+        {% if groups|length > 1 %}
+        <h2 class="nc-group__title">{{ title }}</h2>
+        <p class="nc-group__blurb">{{ blurb }}</p>
+        {% endif %}
+        <div class="nc-grid">
+            {% for p in items %}
+            {% set href = p.live or (url_for(p.internal) if p.internal else p.repo) %}
+            <article class="interest-card nc-card fade-in">
+                {% if href %}<a class="interest-card__image" href="{{ href }}" tabindex="-1" aria-hidden="true"{% if not p.internal %} target="_blank" rel="noopener"{% endif %}>{% else %}<div class="interest-card__image" aria-hidden="true">{% endif %}
+                    {% if p.screenshot %}<img src="{{ url_for('static', filename=p.screenshot) }}" alt="" loading="lazy">
+                    {% else %}<span class="nc-tile">{{ p.name[:1] }}</span>{% endif %}
+                {% if href %}</a>{% else %}</div>{% endif %}
+                <div class="nc-card__body">
+                    <div class="nc-card__top">
+                        <h3 class="nc-card__name">{{ p.name }}</h3>
+                        <span class="nc-status">{{ p.status }}{% if p.progress is not none and p.progress < 100 %} · {{ p.progress }}%{% endif %}</span>
+                    </div>
+                    <p class="nc-card__summary">{{ p.summary }}</p>
+                    {% if p.stack %}<div class="nc-tags">{% for t in p.stack %}<span class="tag">{{ t }}</span>{% endfor %}</div>{% endif %}
+                    {% if href or p.note %}
+                    <div class="nc-links">
+                        {% if p.live %}<a href="{{ p.live }}" target="_blank" rel="noopener">Visit</a>{% endif %}
+                        {% if p.internal %}<a href="{{ url_for(p.internal) }}">See it on this site</a>{% endif %}
+                        {% if p.repo %}<a href="{{ p.repo }}" target="_blank" rel="noopener">Code</a>{% endif %}
+                        {% if p.note %}<span>{{ p.note }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+</div>
+
+<script>
+    (function () {
+        const buttons = document.querySelectorAll('.nc-filter button');
+        const groups = document.querySelectorAll('.nc-group');
+        buttons.forEach(btn => btn.addEventListener('click', () => {
+            const f = btn.dataset.filter;
+            buttons.forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+            groups.forEach(g => { g.hidden = f !== 'all' && g.dataset.group !== f; });
+        }));
+    })();
+</script>
+{% endblock %}

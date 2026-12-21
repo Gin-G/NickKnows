@@ -52,7 +52,7 @@ def _fetch():
 
 
 def _as_project(idea):
-    """An IdeaBRD public idea, in the shape templates/ai-dev.html renders."""
+    """An IdeaBRD public idea, in the shape templates/nickco7.html renders."""
     return {
         'name': idea.get('title') or idea.get('slug', ''),
         'status': idea.get('status') or 'idea',
