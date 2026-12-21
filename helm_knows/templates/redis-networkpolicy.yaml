@@ -1,0 +1,22 @@
+# Redis has no password, so only this namespace may reach it (the web pod and
+# the Hydrow broker). Same policy as defs-svelte.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis-same-namespace-only
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: redis
+    group: {{ .Values.webapp.group }}
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 6379

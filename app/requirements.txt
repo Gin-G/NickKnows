@@ -1,4 +1,5 @@
 flask
+gunicorn
 IPython
 nfl_data_py
 nflreadpy==0.1.3

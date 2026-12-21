@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
       - name: redis
-        image: redis:latest
+        image: redis:8.10.3
         resources:
           limits:
             cpu: "1"

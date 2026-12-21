@@ -1,7 +1,7 @@
 # NickKnows — working notes
 
-The personal site at **nickknows.net**: Flask + Gunicorn + Nginx, with Celery
-and Redis behind it, deployed to Kubernetes via `helm_knows/`. The NFL section
+The personal site at **nickknows.net**: Flask on Gunicorn (`app/gunicorn.conf.py`),
+with Redis behind it, deployed to Kubernetes via `helm_knows/`. The NFL section
 is the part under active change; it is a **presentation layer over NFL-API**,
 not a second analytics stack.
 

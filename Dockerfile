@@ -9,4 +9,4 @@ WORKDIR /NickKnows/app
 RUN pip install -r requirements.txt && \
     pip install typing-extensions --upgrade
 
-CMD [ "python3", "./wsgi.py" ]
+CMD [ "gunicorn", "-c", "gunicorn.conf.py", "wsgi:app" ]

@@ -6,7 +6,6 @@ metadata:
   labels:
     group: {{ .Values.webapp.group }}
 spec:
-  type: NodePort
   ports:
   - port: {{ .Values.webapp.container.port }}
   selector:
