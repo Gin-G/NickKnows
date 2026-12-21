@@ -35,7 +35,7 @@
         came out very happy with the result. Stay tuned for updates.
     </p>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-md); margin-top: var(--space-2xl);">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-md); margin-top: var(--space-2xl);">
         <img src="{{ url_for('static', filename='lemans_co.jpg') }}" alt="LeMans in Colorado" style="border-radius: var(--radius); border: 1px solid var(--border);">
         <img src="{{ url_for('static', filename='lemans_carrier.jpg') }}" alt="LeMans on carrier" style="border-radius: var(--radius); border: 1px solid var(--border);">
         <img src="{{ url_for('static', filename='lemans_oldtrunk.jpg') }}" alt="Old trunk lid" style="border-radius: var(--radius); border: 1px solid var(--border);">

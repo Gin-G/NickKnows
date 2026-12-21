@@ -28,7 +28,7 @@
         hit at parties — four people can play some of the best games ever made, for free.
     </p>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-md); margin-top: var(--space-2xl);">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-md); margin-top: var(--space-2xl);">
         <img src="{{ url_for('static', filename='arcade_poc.jpg') }}" alt="Arcade proof of concept" style="border-radius: var(--radius); border: 1px solid var(--border);">
         <img src="{{ url_for('static', filename='arcade_finish.jpg') }}" alt="Finished arcade" style="border-radius: var(--radius); border: 1px solid var(--border);">
         <img src="{{ url_for('static', filename='arcade_1.jpg') }}" alt="Arcade build step 1" style="border-radius: var(--radius); border: 1px solid var(--border);">

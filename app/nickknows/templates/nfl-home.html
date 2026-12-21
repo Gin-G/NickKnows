@@ -22,7 +22,7 @@
 </div>
 
 {% if pass_yards_data %}
-<div class="feature-grid" style="grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); margin-bottom: var(--space-2xl);">
+<div class="feature-grid" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); margin-bottom: var(--space-2xl);">
     {% set stat_tables = [
         ('Passing Yards', pass_yards_data),
         ('Passing TDs', pass_td_data),

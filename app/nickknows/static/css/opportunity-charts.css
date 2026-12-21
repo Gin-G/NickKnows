@@ -31,7 +31,7 @@
 .opp-legend i.line { height: 2px; width: 18px; border-radius: 1px; background: var(--avg-line); }
 .opp-legend i.gap { height: 2px; width: 8px; border-radius: 1px; background: var(--text-muted); opacity: 0.6; }
 
-.opp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: var(--space-md); }
+.opp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--space-md); }
 .opp-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 14px 8px; min-width: 0; }
 .opp-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-sm); }
 .opp-card__name { font-size: 14px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

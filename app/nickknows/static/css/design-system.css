@@ -526,7 +526,7 @@ img {
    ═══════════════════════════════════════════ */
 .feature-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     gap: var(--space-md);
 }
 
@@ -567,7 +567,7 @@ img {
    ═══════════════════════════════════════════ */
 .interest-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 24px;
 }
 
@@ -758,7 +758,7 @@ table.dataframe tr:hover td {
 /* Video embeds */
 .video-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
     gap: var(--space-lg);
     margin-top: var(--space-xl);
 }
@@ -839,7 +839,8 @@ table.dataframe tr:hover td {
 
 .nk-footer__links {
     display: flex;
-    gap: var(--space-lg);
+    flex-wrap: wrap;
+    gap: var(--space-sm) var(--space-lg);
 }
 
 .nk-footer__links a {
@@ -887,6 +888,21 @@ table.dataframe tr:hover td {
    Responsive
    ═══════════════════════════════════════════ */
 @media (max-width: 768px) {
+    /* Line the bar up with the page content. Keep the vertical padding: the
+       NFL nav is positioned against the 76px bar height. */
+    .nk-nav,
+    .nk-nav--shrunk {
+        padding-left: var(--content-padding);
+        padding-right: var(--content-padding);
+    }
+
+    /* backdrop-filter makes the bar the containing block for the fixed menu
+       inside it, which would squash the open menu into the bar's height. */
+    .nk-nav--shrunk {
+        background: var(--g-bar);
+        backdrop-filter: none;
+    }
+
     .nk-nav__links {
         display: none;
         position: fixed;
@@ -894,8 +910,12 @@ table.dataframe tr:hover td {
         background: var(--bg);
         flex-direction: column;
         align-items: center;
-        justify-content: center;
-        gap: var(--space-xl);
+        /* safe: start at the top, not off-screen, when the list is too tall */
+        justify-content: safe center;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 76px 0 var(--space-lg);
+        gap: var(--space-md);
         z-index: 99;
     }
 
@@ -926,6 +946,11 @@ table.dataframe tr:hover td {
 
     .hero__title {
         font-size: clamp(36px, 8vw, 52px);
+    }
+
+    .hero__script {
+        line-height: 1.1;
+        margin-bottom: var(--space-lg);
     }
 
     .hero__scroll-hint {

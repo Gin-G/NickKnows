@@ -12,6 +12,18 @@ app.config["NFL_API_URL"] = os.environ.get(
 )
 
 
+# Stylesheets are cached for hours by Cloudflare and browsers. Stamp their URLs
+# with the file's mtime so a deploy's CSS is picked up with its HTML.
+@app.url_defaults
+def version_stylesheets(endpoint, values):
+    filename = values.get('filename') or ''
+    if endpoint == 'static' and filename.endswith('.css'):
+        try:
+            values['v'] = int(os.path.getmtime(os.path.join(app.static_folder, filename)))
+        except OSError:
+            pass
+
+
 # Error pages render through base.html so they carry the site chrome and the
 # Google tag; Flask's built-in error pages are bare HTML with neither.
 @app.errorhandler(404)

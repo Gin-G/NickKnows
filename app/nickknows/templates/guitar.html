@@ -25,7 +25,7 @@
         My daughter loves it, and I love making music.
     </p>
 
-    <img src="{{ url_for('static', filename='guitar.jpg') }}" alt="Guitar" style="max-width: 600px; border-radius: var(--radius); border: 1px solid var(--border); margin: var(--space-xl) 0;">
+    <img src="{{ url_for('static', filename='guitar.jpg') }}" alt="Guitar" style="max-width: min(600px, 100%); border-radius: var(--radius); border: 1px solid var(--border); margin: var(--space-xl) 0;">
 
     <div class="video-grid">
         <iframe src="https://www.youtube.com/embed/P4NICMiaQZw" frameborder="0" allowfullscreen></iframe>

@@ -24,7 +24,12 @@ body.nfl-page #main-content { padding-top: 76px; }
     position: sticky;
     top: 76px;
     z-index: 90;
+    transition: top 0.4s var(--ease);
 }
+
+/* The global nav shrinks to 60px on scroll; follow it so page content doesn't
+   show through a gap between the two bars. */
+.nk-nav--shrunk ~ #main-content .nfl-nav { top: 60px; }
 
 .nfl-nav__inner {
     max-width: var(--nfl-wide, 1680px);
