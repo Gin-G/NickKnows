@@ -248,7 +248,7 @@ PROJECTS = [
                    'in my voice and is meant to grow into a voice agent with real context.',
         'stack': ['Claude Projects', 'Evals'],
         'live': None,
-        'repo': 'https://github.com/Gin-G/gingi',
+        'repo': None,
     },
 ]
 

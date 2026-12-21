@@ -1,10 +1,10 @@
-"""What /nickco7 adds to the project portfolio: screenshots, and the tools that
-live on this site rather than in a repo of their own.
+"""What /nickco7 adds to the project portfolio: screenshots and logos.
 
-Screenshots are matched by hostname, so they attach whichever source the
-portfolio came from (IdeaBRD or the static fallback). A project with no
-screenshot gets a lettered tile; to add one, drop a file in static/projects/
-and list its host here.
+Screenshots are matched by hostname, or by name for projects with no site of
+their own, so they attach whichever source the portfolio came from (IdeaBRD or
+the static fallback). A project with no screenshot shows its logo (a copy of the
+repo's idea_logo.png, since some of those repos are private), and failing that a
+lettered tile. To add either, drop a file in static/projects/ and list it here.
 """
 from urllib.parse import urlparse
 
@@ -21,27 +21,30 @@ SCREENSHOTS = {
     'trout-temps.nickknows.net': 'projects/trout-temps.png',
     'whoyagot.nickknows.net': 'projects/whoyagot.png',
     'mvderby.nickknows.net': 'projects/mvderby.png',
+    'propstory.nickknows.net': 'projects/propstory.png',
 }
 
-ON_THIS_SITE = [
-    {
-        'name': 'Job Description Parser',
-        'status': 'deployed', 'progress': None,
-        'summary': 'Breaks down a job description and pulls out the keywords that '
-                   'actually matter, for tailoring a resume to a specific role.',
-        'stack': [], 'live': None, 'repo': None,
-        'internal': 'job_parse', 'screenshot': 'resume.png',
-    },
-]
+SCREENSHOTS_BY_NAME = {
+    'Foreal Ski': 'projects/forealski.png',
+    'NFL-API': 'projects/nfl-api.png',
+    'NFL Projections': 'projects/nfl-projections.png',
+}
 
+LOGOS = {
+    'Hench': 'projects/hench-logo.png',
+    'Gingi': 'projects/gingi-logo.png',
+    'BabyBoo': 'projects/babyboo-logo.png',
+    'Simposal': 'projects/simposal-logo.png',
+}
 
 def with_showcase(groups):
-    """The portfolio groups with screenshots attached and ON_THIS_SITE appended
-    to the last one. Copies, because the source lists are shared and cached."""
+    """The portfolio groups with images attached. Copies, because the source lists are shared and cached."""
     shown = [
         (key, title, blurb, [
-            {**p, 'screenshot': SCREENSHOTS.get(urlparse(p.get('live') or '').hostname)}
+            {**p,
+             'screenshot': (SCREENSHOTS.get(urlparse(p.get('live') or '').hostname)
+                            or SCREENSHOTS_BY_NAME.get(p['name'])),
+             'logo': LOGOS.get(p['name'])}
             for p in projects])
         for key, title, blurb, projects in groups]
-    shown[-1][3].extend(ON_THIS_SITE)
     return shown

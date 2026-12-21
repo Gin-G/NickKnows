@@ -45,7 +45,9 @@ def test_nickco7_falls_back_to_the_static_list(client):
     for p in PROJECTS:
         assert p['name'] in body
     assert 'projects/tiskit.png' in body
-    assert body == first and body.count('Job Description Parser') == 1
+    assert body == first
+    assert 'Job Description Parser' not in body  # AI-developed work only
+    assert f'<b>{len(PROJECTS)}</b>' in body
 
 
 def test_nickco7_renders_ideabrd_public_ideas(client):
@@ -60,8 +62,8 @@ def test_nickco7_renders_ideabrd_public_ideas(client):
 
 def test_nickco7_screenshots_exist():
     import nickknows
-    from nickknows.main.nickco7 import SCREENSHOTS, ON_THIS_SITE
-    for f in [*SCREENSHOTS.values(), *(p['screenshot'] for p in ON_THIS_SITE)]:
+    from nickknows.main.nickco7 import SCREENSHOTS, SCREENSHOTS_BY_NAME, LOGOS
+    for f in [*SCREENSHOTS.values(), *SCREENSHOTS_BY_NAME.values(), *LOGOS.values()]:
         assert os.path.exists(os.path.join(nickknows.app.static_folder, f)), f
 
 

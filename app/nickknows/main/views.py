@@ -57,10 +57,9 @@ def nickco7_projects():
         logging.getLogger(__name__).warning("NickCo7 falling back to static list: %s", e)
         projects = []
     groups = [('all', 'Projects', '', projects)] if projects else grouped_projects()
-    groups = with_showcase(groups)
-    shown = [p for group in groups for p in group[3]]
-    return render_template('nickco7.html', groups=groups, total=len(shown),
-                           live_count=sum(1 for p in shown if p.get('live')))
+    ai_built = [p for group in groups for p in group[3]]
+    return render_template('nickco7.html', groups=with_showcase(groups), total=len(ai_built),
+                           live_count=sum(1 for p in ai_built if p.get('live')))
 
 
 @app.route('/ai-dev')

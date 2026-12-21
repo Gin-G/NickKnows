@@ -52,6 +52,8 @@
         font-family: var(--font-display); font-size: 72px; color: var(--highlight);
         background: color-mix(in srgb, var(--accent-2) 22%, var(--surface));
     }
+    .nc-card .nc-tile--logo img { width: auto; height: 72%; max-width: 80%; object-fit: contain; }
+    .nc-tile--logo { grid-template-rows: 100%; }
     .nc-card__body { display: flex; flex-direction: column; gap: 12px; flex: 1; padding: 18px 20px 20px; }
     .nc-card__top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-sm); }
     .nc-card__name { font-size: 18px; font-weight: 600; }
@@ -81,9 +83,9 @@
 
 <div class="page-header nc-header fade-in">
     <h1><span class="nc-logo" role="img" aria-label="Nick CO 7" style="display: block;"></span></h1>
-    <p class="page-header__subtitle">Architected by Nick, developed with AI. Everything Nick CO has built so far.</p>
+    <p class="page-header__subtitle">Architected by Nick, developed with AI. The Nick CO lineup so far.</p>
     <div class="nc-stats">
-        <div class="nc-stat"><b>{{ total }}</b><span>Projects</span></div>
+        <div class="nc-stat"><b>{{ total }}</b><span>Built with AI</span></div>
         <div class="nc-stat"><b>{{ live_count }}</b><span>Live on the web</span></div>
     </div>
 </div>
@@ -110,6 +112,7 @@
             <article class="interest-card nc-card fade-in">
                 {% if href %}<a class="interest-card__image" href="{{ href }}" tabindex="-1" aria-hidden="true"{% if not p.internal %} target="_blank" rel="noopener"{% endif %}>{% else %}<div class="interest-card__image" aria-hidden="true">{% endif %}
                     {% if p.screenshot %}<img src="{{ url_for('static', filename=p.screenshot) }}" alt="" loading="lazy">
+                    {% elif p.logo %}<span class="nc-tile nc-tile--logo"><img src="{{ url_for('static', filename=p.logo) }}" alt="" loading="lazy"></span>
                     {% else %}<span class="nc-tile">{{ p.name[:1] }}</span>{% endif %}
                 {% if href %}</a>{% else %}</div>{% endif %}
                 <div class="nc-card__body">
