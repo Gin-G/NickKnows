@@ -8,7 +8,7 @@ metadata:
     app: {{ .Values.webapp.name }}
     group: {{ .Values.webapp.group }}
   annotations:
-    external-dns.alpha.kubernetes.io/target: "8.44.158.127"
+    external-dns.alpha.kubernetes.io/target: "75c20a42-2dd1-4297-8a51-3aefbcb3f004.cfargotunnel.com"
     traefik.ingress.kubernetes.io/router.middlewares: "{{ .Release.Namespace }}-fahrtbags-redirect@kubernetescrd"
 spec:
   ingressClassName: traefik
