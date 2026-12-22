@@ -43,9 +43,9 @@ hydrowBroker:
     enabled: true
     # Set createSecretStore: false if you already have a ClusterSecretStore
     # or a shared SecretStore in this namespace and want to reference it.
-    createSecretStore: true
-    secretStoreName: openbao-backend
-    secretStoreKind: SecretStore
+    createSecretStore: false
+    secretStoreName: openbao-k8s-backend
+    secretStoreKind: ClusterSecretStore
     openbaoServer: http://openbao.openbao.svc.cluster.local:8200
     openbaoMount: kv
     # OpenBao secret path under the mount (KV v2). All three keys
