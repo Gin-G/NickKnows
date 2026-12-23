@@ -180,7 +180,6 @@ PROJECTS = [
                    'pod from a pre-built image and streams the kernel to a custom '
                    'in-browser renderer, with no JupyterLab and no Binder.',
         'stack': ['FastAPI', 'repo2docker', 'WebSockets', 'Kubernetes'],
-        'live': 'https://notebooks.nickknows.net',
         'repo': 'https://github.com/Gin-G/notebook-web',
     },
     {

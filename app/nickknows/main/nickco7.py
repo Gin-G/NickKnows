@@ -16,7 +16,6 @@ SCREENSHOTS = {
     'skitunes.nickknows.net': 'projects/skimoviesongs.png',
     'hydrow.nickknows.net': 'projects/hydrow-web.png',
     'ideabrd.nickknows.net': 'projects/ideabrd.png',
-    'notebooks.nickknows.net': 'projects/notebook-web.png',
     'sharp-edge.nickknows.net': 'projects/sharp-edge.png',
     'tiskit.nickknows.net': 'projects/tiskit.png',
     'trout-temps.nickknows.net': 'projects/trout-temps.png',
@@ -29,6 +28,7 @@ SCREENSHOTS_BY_NAME = {
     'Foreal Ski': 'projects/forealski.png',
     'NFL-API': 'projects/nfl-api.png',
     'NFL Projections': 'projects/nfl-projections.png',
+    'Notebook Web': 'projects/notebook-web.png',
 }
 
 LOGOS = {

@@ -7,6 +7,7 @@ Final version with all bugs corrected:
 3. Handle receiving touchdowns correctly
 """
 
+import os
 import requests
 import json
 from typing import Dict, Any, List
@@ -305,7 +306,7 @@ def test_complete_fix():
         url = f"https://api.sportradar.com/nfl/official/trial/v7/en/games/{game_id}/pbp.json"
         headers = {
             "accept": "application/json",
-            "x-api-key": "dE55XHj5rpnaMvmEnpOWxoIgOS2AE7vXFYuEBoF8"
+            "x-api-key": os.environ["SPORTRADAR_API_KEY"]
         }
         
         response = requests.get(url, headers=headers, timeout=30)
