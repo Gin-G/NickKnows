@@ -8,6 +8,8 @@ metadata:
     group: {{ .Values.webapp.group }}
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: redis
@@ -16,6 +18,16 @@ spec:
       labels:
         app: redis
     spec:
+      # Prefer the web pod's node, so requests don't cross the Wi-Fi extender.
+      affinity:
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app: {{ .Values.webapp.name }}
+              topologyKey: kubernetes.io/hostname
       containers:
       - name: redis
         image: redis:8.10.3
@@ -25,4 +37,4 @@ spec:
             memory: 2Gi
           requests:
             cpu: "0.5"
-            memory: 1Gi
+            memory: 64Mi
