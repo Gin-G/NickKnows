@@ -60,15 +60,29 @@ def get_cached(path, ttl=DEFAULT_CACHE_TTL, timeout=DEFAULT_TIMEOUT, **params):
     successful responses are cached — a failed fetch raises and is retried on
     the next call. Keyed by path + the non-None query params.
     """
-    key = (path, tuple(sorted((k, v) for k, v in params.items() if v is not None)))
+    with _cache_lock:
+        hit = _cache.get(_key(path, params))
+        if hit and hit[0] > time.time():
+            return hit[1]
+    return refresh(path, ttl=ttl, timeout=timeout, **params)
+
+
+def _key(path, params):
+    return (path, tuple(sorted((k, v) for k, v in params.items() if v is not None)))
+
+
+def refresh(path, ttl=DEFAULT_CACHE_TTL, timeout=DEFAULT_TIMEOUT, **params):
+    """Fetch and cache, whether or not a cached copy exists. On failure the old copy stays.
+
+    Expired entries are dropped here: a season of player stats is ~70 MB
+    parsed, and keeping every one ever viewed ran the pod out of memory.
+    """
+    payload = get(path, timeout=timeout, **params)  # fetch outside the lock
     now = time.time()
     with _cache_lock:
-        hit = _cache.get(key)
-        if hit and hit[0] > now:
-            return hit[1]
-    payload = get(path, timeout=timeout, **params)  # fetch outside the lock
-    with _cache_lock:
-        _cache[key] = (now + ttl, payload)
+        for key in [k for k, (expires, _) in _cache.items() if expires <= now]:
+            del _cache[key]
+        _cache[_key(path, params)] = (now + ttl, payload)
     return payload
 
 

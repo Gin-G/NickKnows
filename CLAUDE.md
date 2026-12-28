@@ -22,7 +22,9 @@ host fails in a way that looks like the API being down. Override `NFL_API_URL`
 for local dev against the public host.
 
 The client caches (`NFL_API_CACHE_TTL`, default 1 hour) because the endpoints
-it reads — grades, ratings, teams — change at most daily.
+it reads — grades, ratings, teams — change at most daily. `nfl/warm.py` refreshes
+the current season's stats and rosters every 30 min in the background (started
+by `gunicorn.conf.py`), so `/NFL` never makes a visitor wait for them.
 
 **The migration direction is one-way: computation moves OUT of here and into
 NFL-API.** If a page needs a number this repo currently computes locally, the

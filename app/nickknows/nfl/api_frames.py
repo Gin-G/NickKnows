@@ -25,7 +25,8 @@ TTL = 900
 
 def _frame(path, **params):
     try:
-        payload = nfl_api_client.get_cached(path, ttl=TTL, **params)
+        # A season of player stats can take 10 s to start arriving.
+        payload = nfl_api_client.get_cached(path, ttl=TTL, timeout=30, **params)
     except nfl_api_client.NflApiError as e:
         logger.warning("NFL-API %s failed: %s", path, e)
         return None

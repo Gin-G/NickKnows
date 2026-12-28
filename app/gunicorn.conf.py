@@ -14,3 +14,9 @@ forwarded_allow_ips = "*"
 # always Traefik.
 accesslog = "-"
 access_log_format = '%({cf-connecting-ip}i)s %(t)s "%(r)s" %(s)s %(b)s %(M)sms "%(a)s"'
+
+
+def post_worker_init(worker):
+    from nickknows.nfl import warm
+    from nickknows.nfl.views import _current_nfl_season
+    warm.start(_current_nfl_season)
