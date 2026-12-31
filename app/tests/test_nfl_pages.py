@@ -10,6 +10,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from nickknows import app
 from nickknows.nfl import nfl_api_client as c
 
+app.config['SECRET_KEY'] = 'test-secret-key'  # CI has none, and the year lives in the session
+
 GAME = {'game_id': '2026_01_GB_CHI', 'season': 2026, 'week': 1, 'away_team': 'GB',
         'home_team': 'CHI', 'away_score': 20, 'home_score': 20, 'result': 0,
         'overtime': 1, 'spread_line': 1.0, 'total_line': 44.0}
@@ -25,7 +27,7 @@ API = {
     '/teams/GB/snap-counts': [
         {'player_name': 'Jordan Love', 'position': 'QB', 'week': w, 'offense_snaps': 60 + w,
          'offense_pct': 100, 'defense_snaps': 0, 'defense_pct': 0, 'st_snaps': 2,
-         'st_pct': 5} for w in (1, 2)],
+         'st_pct': 5, 'player_id': 'L', 'total_snaps': 62 + w} for w in (1, 2)],
     '/pbp/': [{'qtr': 1, 'time': '15:00', 'posteam': None, 'down': None, 'desc': 'GAME'},
               {'qtr': 1, 'time': '14:55', 'posteam': 'GB', 'down': 1, 'epa': 0.123,
                'desc': 'J.Love pass <short> right'}],
@@ -41,7 +43,9 @@ def fake_get(path, **params):
                          {'season': 2026, 'offense': {'total_plays': 0, 'pass_rate': 0.0}}]}
     if path not in API:
         raise c.NflApiError(path)
-    return {'status': 'success', 'data': API[path]}
+    return {'status': 'success', 'data': API[path], 'totals': [
+        {'player_id': 'L', 'player_name': 'Jordan Love', 'position': 'QB', 'games': 2,
+         'offense_snaps': 123, 'defense_snaps': 0, 'st_snaps': 4, 'total_snaps': 127}]}
 
 
 @pytest.fixture
@@ -78,6 +82,14 @@ def test_snap_history(page):
     r = page('/NFL/SnapCounts/player/GB/Jordan Love?year=2026')
     body = r.get_data(as_text=True)
     assert r.status_code == 200 and 'Peak Usage Week' in body and '64 total snaps' in body
+
+
+def test_team_snaps_by_group(page):
+    r = page('/NFL/SnapCounts/GB/Green Bay Packers?year=2026')
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert 'Quarterbacks' in body and '<td>123</td>' in body and '<td>4</td>' in body
+    assert '62' in body and 'Tight Ends' not in body
 
 
 def test_coach_page_has_a_row_per_season_and_no_numbers_without_plays(page):

@@ -1130,225 +1130,62 @@ def snap_counts_home():
                          selected_year=get_selected_year(),
                          **groups)
 
+#: Snap page sections: name, icon, which snaps, positions (None: anyone with any).
+SNAP_GROUPS = [
+    ('Quarterbacks', 'fas fa-user-tie', 'offense', ('QB',)),
+    ('Running Backs', 'fas fa-running', 'offense', ('RB', 'FB')),
+    ('Wide Receivers', 'fas fa-route', 'offense', ('WR',)),
+    ('Tight Ends', 'fas fa-hands', 'offense', ('TE',)),
+    ('Offensive Line', 'fas fa-shield-alt', 'offense', ('C', 'G', 'T', 'OL')),
+    ('Defensive Line', 'fas fa-fist-raised', 'defense', ('DE', 'DT', 'NT')),
+    ('Linebackers', 'fas fa-user-shield', 'defense', ('LB', 'ILB', 'OLB', 'MLB')),
+    ('Defensive Backs', 'fas fa-eye', 'defense', ('CB', 'S', 'FS', 'SS', 'DB')),
+    ('Special Teams', 'fas fa-star', 'st', None),
+]
+
 @app.route('/NFL/SnapCounts/<team>/<fullname>')
 def team_snap_counts(team, fullname):
-    """Team-specific snap counts page with position-specific grouping"""
-    try:
-        available_years = get_available_years()
-        selected_year = get_selected_year()
-        
-        # Load and process snap count data
-        try:
-            snap_data = api_frames.snap_counts(team, selected_year)
+    """One team's snaps by position group: a row per player, a column per week."""
+    selected_year = get_selected_year()
+    snaps = api_frames.snap_counts(team, selected_year)
+    weeks, groups = [], []
+    if snaps is None or snaps.empty:
+        flash(f'No snap count data available for {fullname} in {selected_year}')
+    else:
+        weeks = sorted(int(w) for w in snaps['week'].unique())
+        by_player = {}
+        for row in snaps.to_dict('records'):
+            by_player.setdefault(row['player_id'], {})[int(row['week'])] = row
+        totals = api_frames.snap_totals(team, selected_year)
+        for name, icon, phase, positions in SNAP_GROUPS:
+            players = [{
+                'player': t['player_name'],
+                'position': t['position'],
+                'total_snaps': t[f'{phase}_snaps'],
+                'weekly_snaps': {w: {'snaps': _whole(row[f'{phase}_snaps']),
+                                     'pct': _percent(row[f'{phase}_pct'])}
+                                 for w, row in by_player.get(t['player_id'], {}).items()},
+            } for t in totals
+                if t[f'{phase}_snaps'] and (positions is None or t['position'] in positions)]
+            players.sort(key=lambda p: -p['total_snaps'])
+            if players:
+                groups.append({'name': name, 'icon': icon, 'players': players,
+                               'count': len(players)})
+    return render_template('snap-counts-team.html',
+                         team=team,
+                         fullname=fullname,
+                         years=get_available_years(),
+                         selected_year=selected_year,
+                         position_groups=groups,
+                         weeks=weeks,
+                         loading=False)
 
-            # Check if the DataFrame is empty
-            if snap_data is None or snap_data.empty:
-                flash(f'No snap count data available for {fullname} in {selected_year}')
-                return render_template('snap-counts-team.html',
-                                     team=team,
-                                     fullname=fullname,
-                                     years=available_years,
-                                     selected_year=selected_year,
-                                     position_groups=None,
-                                     loading=False)
-            
-            # Get all available weeks and sort them
-            all_weeks = sorted(snap_data['week'].unique()) if 'week' in snap_data.columns else []
-            
-            # Define specific position groups
-            position_groups_config = [
-                {
-                    'name': 'Quarterbacks',
-                    'positions': ['QB'],
-                    'snap_type': 'offense',
-                    'icon': 'fas fa-user-tie'
-                },
-                {
-                    'name': 'Running Backs',
-                    'positions': ['RB', 'FB'],
-                    'snap_type': 'offense',
-                    'icon': 'fas fa-running'
-                },
-                {
-                    'name': 'Wide Receivers',
-                    'positions': ['WR'],
-                    'snap_type': 'offense',
-                    'icon': 'fas fa-route'
-                },
-                {
-                    'name': 'Tight Ends',
-                    'positions': ['TE'],
-                    'snap_type': 'offense',
-                    'icon': 'fas fa-hands'
-                },
-                {
-                    'name': 'Offensive Line',
-                    'positions': ['C', 'G', 'T', 'OL'],
-                    'snap_type': 'offense',
-                    'icon': 'fas fa-shield-alt'
-                },
-                {
-                    'name': 'Defensive Line',
-                    'positions': ['DE', 'DT', 'NT'],
-                    'snap_type': 'defense',
-                    'icon': 'fas fa-fist-raised'
-                },
-                {
-                    'name': 'Linebackers',
-                    'positions': ['LB', 'ILB', 'OLB', 'MLB'],
-                    'snap_type': 'defense',
-                    'icon': 'fas fa-user-shield'
-                },
-                {
-                    'name': 'Defensive Backs',
-                    'positions': ['CB', 'S', 'FS', 'SS', 'DB'],
-                    'snap_type': 'defense',
-                    'icon': 'fas fa-eye'
-                }
-            ]
-            
-            def process_position_group(group_config):
-                """Process a specific position group"""
-                group_data = []
-                positions = group_config['positions']
-                snap_type = group_config['snap_type']
-                
-                for position in positions:
-                    pos_data = snap_data[snap_data['position'] == position]
-                    if pos_data.empty:
-                        continue
-                    
-                    # Group by player and create weekly breakdown
-                    for player in pos_data['player'].unique():
-                        player_data = pos_data[pos_data['player'] == player]
-                        
-                        # Create weekly snap breakdown
-                        weekly_snaps = {}
-                        total_snaps = 0
-                        
-                        for week in all_weeks:
-                            week_data = player_data[player_data['week'] == week]
-                            if not week_data.empty:
-                                row = week_data.iloc[0]
-                                if snap_type == 'offense':
-                                    snaps = int(row.get('offense_snaps', 0)) if pd.notna(row.get('offense_snaps', 0)) else 0
-                                    pct = round(float(row.get('offense_pct', 0)) * 100, 1) if pd.notna(row.get('offense_pct', 0)) else 0.0
-                                else:  # defense
-                                    snaps = int(row.get('defense_snaps', 0)) if pd.notna(row.get('defense_snaps', 0)) else 0
-                                    pct = round(float(row.get('defense_pct', 0)) * 100, 1) if pd.notna(row.get('defense_pct', 0)) else 0.0
-                                
-                                weekly_snaps[week] = {'snaps': snaps, 'pct': pct}
-                                total_snaps += snaps
-                            else:
-                                weekly_snaps[week] = {'snaps': 0, 'pct': 0.0}
-                        
-                        # Only include players who actually played
-                        if total_snaps > 0:
-                            group_data.append({
-                                'player': player,
-                                'position': position,
-                                'weekly_snaps': weekly_snaps,
-                                'total_snaps': total_snaps
-                            })
-                
-                # Sort by total snaps descending
-                group_data.sort(key=lambda x: x['total_snaps'], reverse=True)
-                return group_data
-            
-            # Process each position group
-            position_groups = []
-            for group_config in position_groups_config:
-                group_data = process_position_group(group_config)
-                if group_data:  # Only include groups that have players
-                    position_groups.append({
-                        'name': group_config['name'],
-                        'icon': group_config['icon'],
-                        'players': group_data,
-                        'count': len(group_data)
-                    })
-            
-            # Special teams - get all players who have ST snaps
-            st_data = []
-            st_players = snap_data[snap_data['st_snaps'] > 0]['player'].unique() if 'st_snaps' in snap_data.columns else []
-            
-            for player in st_players:
-                player_data = snap_data[snap_data['player'] == player]
-                position = player_data['position'].iloc[0] if not player_data.empty else 'Unknown'
-                
-                weekly_snaps = {}
-                total_snaps = 0
-                
-                for week in all_weeks:
-                    week_data = player_data[player_data['week'] == week]
-                    if not week_data.empty:
-                        row = week_data.iloc[0]
-                        snaps = int(row.get('st_snaps', 0)) if pd.notna(row.get('st_snaps', 0)) else 0
-                        pct = round(float(row.get('st_pct', 0)) * 100, 1) if pd.notna(row.get('st_pct', 0)) else 0.0
-                        weekly_snaps[week] = {'snaps': snaps, 'pct': pct}
-                        total_snaps += snaps
-                    else:
-                        weekly_snaps[week] = {'snaps': 0, 'pct': 0.0}
-                
-                if total_snaps > 0:
-                    st_data.append({
-                        'player': player,
-                        'position': position,
-                        'weekly_snaps': weekly_snaps,
-                        'total_snaps': total_snaps
-                    })
-            
-            # Sort special teams by total snaps
-            st_data.sort(key=lambda x: x['total_snaps'], reverse=True)
-            
-            # Add special teams to position groups
-            if st_data:
-                position_groups.append({
-                    'name': 'Special Teams',
-                    'icon': 'fas fa-star',
-                    'players': st_data,
-                    'count': len(st_data)
-                })
-            
-            # Create summary statistics
-            total_players = len(snap_data['player'].unique())
-            summary_stats = {
-                'total_players': total_players,
-                'weeks_available': len(all_weeks),
-                'position_groups': len(position_groups)
-            }
-            
-            return render_template('snap-counts-team.html',
-                                 team=team,
-                                 fullname=fullname,
-                                 years=available_years,
-                                 selected_year=selected_year,
-                                 position_groups=position_groups,
-                                 weeks=all_weeks,
-                                 summary_stats=summary_stats,
-                                 loading=False)
-                                 
-        except Exception as csv_error:
-            logger.error(f"Error building snap counts for {team}: {str(csv_error)}")
-            flash(f'Error reading snap count data for {fullname}.')
-            return render_template('snap-counts-team.html',
-                                 team=team,
-                                 fullname=fullname,
-                                 years=available_years,
-                                 selected_year=selected_year,
-                                 position_groups=None,
-                                 loading=False)
-                                 
-    except Exception as e:
-        logger.error(f"Error loading snap counts for {team}: {str(e)}")
-        flash(f'Error loading snap count data for {fullname}: {str(e)}')
-        return render_template('snap-counts-team.html',
-                             team=team,
-                             fullname=fullname,
-                             years=available_years,
-                             selected_year=selected_year,
-                             position_groups=None,
-                             loading=False)
-         
+def _whole(value):
+    return 0 if pd.isna(value) else int(value)
+
+def _percent(fraction):
+    return 0.0 if pd.isna(fraction) else round(float(fraction) * 100, 1)
+
 @app.route('/NFL/SnapCounts/update/<team>')
 def update_team_snap_counts(team):
     """Nothing to trigger: snap counts come from the NFL-API, which keeps them current."""
@@ -1385,32 +1222,17 @@ def player_snap_history(team, player_name):
             flash(f'No snap count data found for {player_name}')
             return redirect(url_for('team_snap_counts', team=team, fullname=get_team_fullname(team)))
         
-        # Process weekly data
-        weekly_snaps = []
-        for _, row in player_data.iterrows():
-            weekly_snaps.append({
-                'week': int(row['week']),
-                'opponent': row['opponent'],
-                'offense_snaps': int(row['offense_snaps']) if pd.notna(row['offense_snaps']) else 0,
-                'offense_pct': round(row['offense_pct'] * 100, 1) if pd.notna(row['offense_pct']) else 0.0,
-                'defense_snaps': int(row['defense_snaps']) if pd.notna(row['defense_snaps']) else 0,
-                'defense_pct': round(row['defense_pct'] * 100, 1) if pd.notna(row['defense_pct']) else 0.0,
-                'st_snaps': int(row['st_snaps']) if pd.notna(row['st_snaps']) else 0,
-                'st_pct': round(row['st_pct'] * 100, 1) if pd.notna(row['st_pct']) else 0.0,
-            })
-            weekly_snaps[-1]['total_snaps'] = sum(
-                weekly_snaps[-1][k] for k in ('offense_snaps', 'defense_snaps', 'st_snaps'))
-        
-        weekly_snaps.sort(key=lambda x: x['week'])
-        
-        # Calculate season totals
-        season_totals = {
-            'offense_snaps': sum(w['offense_snaps'] for w in weekly_snaps),
-            'defense_snaps': sum(w['defense_snaps'] for w in weekly_snaps),
-            'st_snaps': sum(w['st_snaps'] for w in weekly_snaps),
-        }
-        season_totals['total_snaps'] = season_totals['offense_snaps'] + season_totals['defense_snaps'] + season_totals['st_snaps']
-        
+        weekly_snaps = [{
+            'week': int(row['week']),
+            'opponent': row['opponent'],
+            'total_snaps': row['total_snaps'],
+            **{f'{p}_snaps': _whole(row[f'{p}_snaps']) for p in ('offense', 'defense', 'st')},
+            **{f'{p}_pct': _percent(row[f'{p}_pct']) for p in ('offense', 'defense', 'st')},
+        } for row in player_data.sort_values('week').to_dict('records')]
+        player_id = player_data.iloc[0]['player_id']
+        season_totals = next(t for t in api_frames.snap_totals(team, selected_year)
+                             if t['player_id'] == player_id)
+
         return render_template('player-snap-history.html',
                              player_name=player_name,
                              team=team,
@@ -1790,14 +1612,9 @@ def team_opportunities(team):
                             'targets': int(row.get('targets', 0)),
                             'carries': int(row.get('carries', 0)),
                             'touches': int(row.get('touches', 0)),
-                            'red_zone': int(row.get('red_zone_targets', 0)) + int(row.get('red_zone_carries', 0)),
-                            'target_share': float(row.get('target_share', 0))
                         }
                     else:
-                        weekly_stats[week] = {
-                            'targets': 0, 'carries': 0, 'touches': 0, 
-                            'red_zone': 0, 'target_share': 0.0
-                        }
+                        weekly_stats[week] = {'targets': 0, 'carries': 0, 'touches': 0}
                 
                 weekly_data[player_name] = {
                     'position': player.get('position', 'Unknown'),

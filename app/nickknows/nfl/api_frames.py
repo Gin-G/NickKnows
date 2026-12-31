@@ -178,6 +178,16 @@ def snap_counts(team, season):
     return df
 
 
+def snap_totals(team, season):
+    """Season snap totals per player, most snaps first. Same request as `snap_counts`."""
+    try:
+        payload = nfl_api_client.get_cached(f'/teams/{team}/snap-counts', ttl=TTL, season=season)
+    except nfl_api_client.NflApiError as e:
+        logger.warning("NFL-API snap totals for %s failed: %s", team, e)
+        return []
+    return payload.get('totals') or []
+
+
 def opportunities(season):
     """Weekly opportunity rows. Same columns and scale as the worker's file."""
     df = _frame('/opportunities/', season=season)
