@@ -135,7 +135,7 @@ def _fetch_schedule_df(selected_year, week):
     """Try the NFL-API for a week's schedule. Returns a DataFrame, or None on
     failure / no_data."""
     try:
-        payload = nfl_api_client.get('/schedules/', season=selected_year, week=week)
+        payload = nfl_api_client.get('/schedules/', timeout=30, season=selected_year, week=week)
     except nfl_api_client.NflApiError as e:
         logger.warning(f"NFL-API schedule fetch failed: {e}")
         return None
@@ -210,7 +210,7 @@ def _fetch_roster_df(selected_year, team):
     """Try the NFL-API for a team's roster. Returns a DataFrame, or None on
     failure / no_data."""
     try:
-        payload = nfl_api_client.get('/players/rosters', season=selected_year, team=team)
+        payload = nfl_api_client.get('/players/rosters', timeout=30, season=selected_year, team=team)
     except nfl_api_client.NflApiError as e:
         logger.warning(f"NFL-API roster fetch failed: {e}")
         return None
@@ -718,7 +718,7 @@ def coaches():
     # the schedule (present even before games are played).
     season_coach = {}     # abbr -> coach name (latest week wins)
     try:
-        sched = nfl_api_client.get('/schedules/', season=selected_year)
+        sched = nfl_api_client.get('/schedules/', timeout=30, season=selected_year)
         for g in sorted(sched.get('data') or [], key=lambda x: (x.get('week') or 0)):
             ht, at = g.get('home_team'), g.get('away_team')
             hc, ac = g.get('home_coach'), g.get('away_coach')
@@ -963,6 +963,25 @@ def _fpa_adjusted_table(selected_year):
         logger.warning('Adjusted FPA table unavailable for %s: %s', selected_year, e)
         return None, None
 
+TEAM_SCHEDULE_COLUMNS = {
+    'week': 'Week', 'gameday': 'Date', 'game_id': 'Game', 'away_score': 'Away', 'home_score': 'Home',
+    'game_type': 'Type', 'away_qb_name': 'Away QB', 'home_qb_name': 'Home QB',
+    'spread_line': 'Spread', 'total_line': 'Total line', 'stadium': 'Stadium',
+}
+ALLOWED_COLUMNS = {
+    'week': 'Week', 'opponent': 'Opponent', 'player_display_name': 'Player', 'position': 'Pos',
+    'fantasy_points_ppr': 'PPR points', 'fantasy_points': 'Points',
+    'passing_yards': 'Pass yds', 'passing_tds': 'Pass TD', 'rushing_yards': 'Rush yds',
+    'rushing_tds': 'Rush TD', 'receiving_yards': 'Rec yds', 'receiving_tds': 'Rec TD',
+}
+
+def _plain_table(df, columns, escape=True):
+    """The named columns under their headings; whole numbers without decimals."""
+    def number(value):
+        return f'{value:.0f}' if float(value).is_integer() else f'{round(value, 2):g}'
+    return (df.reindex(columns=list(columns)).rename(columns=columns)
+            .to_html(classes='table', index=False, na_rep='', escape=escape, float_format=number))
+
 @app.route('/NFL/Team/Schedule/<team>/<fullname>')
 def team_schedule(team, fullname):
     try:
@@ -972,10 +991,8 @@ def team_schedule(team, fullname):
         if team_schedule_data is None:
             flash(f'Team schedule for {fullname} ({selected_year}) is not available right now.')
             return redirect(url_for('NFL', year=selected_year))
-        team_schedule_data = team_schedule_data.style.hide(axis="index")
-        
         return render_template('team-schedule.html', 
-                             team_schedule=team_schedule_data.to_html(classes="table", escape=False), 
+                             team_schedule=_plain_table(team_schedule_data, TEAM_SCHEDULE_COLUMNS, escape=False), 
                              fullname=fullname,
                              years=available_years,
                              selected_year=selected_year)
@@ -992,10 +1009,8 @@ def team_results(team, fullname):
         if team_data is None:
             flash(f'Team results for {fullname} ({selected_year}) are not available right now.')
             return redirect(url_for('NFL', year=selected_year))
-        team_data = team_data.style.hide(axis="index")
-        
         return render_template('team-results.html', 
-                             team_results=team_data.to_html(classes="table"), 
+                             team_results=_plain_table(team_data, ALLOWED_COLUMNS), 
                              fullname=fullname,
                              years=available_years,
                              selected_year=selected_year)
@@ -1019,23 +1034,23 @@ def team_fpa(team, fullname):
         pass_agg, rush_agg, rec_agg, te_agg = (allowed[p] for p in ('QB', 'RB', 'WR', 'TE'))
         
         # Break down by position for detailed tables
-        pass_data = team_data[team_data['position'] == 'QB'].style.hide(axis="index")
-        rush_data = team_data[team_data['position'] == 'RB'].style.hide(axis="index")
-        rec_data = team_data[team_data['position'] == 'WR'].style.hide(axis="index")
-        te_data = team_data[team_data['position'] == 'TE'].style.hide(axis="index")
+        pass_data = team_data[team_data['position'] == 'QB']
+        rush_data = team_data[team_data['position'] == 'RB']
+        rec_data = team_data[team_data['position'] == 'WR']
+        te_data = team_data[team_data['position'] == 'TE']
         
         # Overall team FPA summary
         team_fpa_summary = pd.DataFrame({
             'Position': ['QB', 'RB', 'WR', 'TE'],
             'Avg Fantasy Points Against': [pass_agg, rush_agg, rec_agg, te_agg]
-        }).style.hide(axis="index")
+        })
         
         return render_template('team-fpa.html',
-                             team_fpa=team_fpa_summary.to_html(classes="table"),
-                             pass_data=pass_data.to_html(classes="table"),
-                             rush_data=rush_data.to_html(classes="table"),
-                             rec_data=rec_data.to_html(classes="table"),
-                             te_data=te_data.to_html(classes="table"),
+                             team_fpa=team_fpa_summary.to_html(classes='table', index=False, float_format='{:.2f}'.format),
+                             pass_data=_plain_table(pass_data, ALLOWED_COLUMNS),
+                             rush_data=_plain_table(rush_data, ALLOWED_COLUMNS),
+                             rec_data=_plain_table(rec_data, ALLOWED_COLUMNS),
+                             te_data=_plain_table(te_data, ALLOWED_COLUMNS),
                              pass_agg=pass_agg,
                              rush_agg=rush_agg,
                              rec_agg=rec_agg,
@@ -1100,8 +1115,9 @@ def team_page(team):
 
         snaps = api_frames.snap_counts(team, selected_year)
         has_snap_counts = snaps is not None and len(snaps) > 0
-        opp_df = api_frames.opportunities(selected_year)
-        has_opportunity_data = opp_df is not None and len(opp_df[opp_df['team'] == team]) > 0
+        # Any completed game has opportunities; fetching a season of them to
+        # decide on one link took 15 s.
+        has_opportunity_data = schedule_data is not None
 
         return render_template('team-page.html',
                              team=team,

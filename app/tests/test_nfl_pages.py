@@ -20,7 +20,10 @@ API = {
     '/teams/': [{'team_abbr': 'GB', 'team_division': 'NFC North', 'team_color': '#203731',
                  'team_logo_espn': 'gb.png'}],
     '/teams/records': [{'team': 'GB', 'record': '9-6-1', 'games': 16}],
-    '/teams/GB/results': [GAME],
+    '/teams/GB/results': [{**GAME, 'old_game_id': 'zz-raw'}],
+    '/teams/GB/fpa': [{'week': 1, 'opponent': 'CHI', 'player_id': 'raw-id', 'position': 'WR',
+                       'player_name': 'DJ Moore', 'fantasy_points_ppr': 14.32,
+                       'receiving_yards': 83.0}],
     '/fpa/': [{'team': 'GB', 'qb': 13.8, 'rb': 25.49, 'wr': 32.53, 'te': 9.7}],
     '/players/rosters': [{'player_name': "Ja'Marr O'Neil", 'player_id': '1', 'team': 'GB',
                           'position': 'WR', 'status': 'ACT', 'week': 1}],
@@ -62,6 +65,16 @@ def test_team_page_shows_the_apis_record_and_points_allowed(page):
     assert '9-6-1 (16 games)' in body and '32.53' in body
     assert '>NFC North<' in body
     assert 'href="/NFL/PbP/2026_01_GB_CHI?year=2026"' in body
+
+
+def test_team_tables_are_readable(page):
+    body = page('/NFL/Team/Schedule/GB/Green Bay Packers?year=2026').get_data(as_text=True)
+    assert 'zz-raw' not in body and '<th>Total line</th>' in body and '<td>44</td>' in body
+    assert 'href="/NFL/PbP/2026_01_GB_CHI?year=2026"' in body
+    with patch('nickknows.nfl.views._team_fpa_plots'):
+        fpa = page('/NFL/Team/FPA/GB/Green Bay Packers?year=2026').get_data(as_text=True)
+    for body in (fpa, page('/NFL/Team/Results/GB/Green Bay Packers?year=2026').get_data(as_text=True)):
+        assert '<td>14.32</td>' in body and '<td>83</td>' in body and 'raw-id' not in body
 
 
 def test_roster_links_reach_the_player_page(page):
