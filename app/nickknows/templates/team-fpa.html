@@ -10,23 +10,23 @@
     <div style="display: flex; gap: var(--space-xl); flex-wrap: wrap; margin-bottom: var(--space-xl);">
         <div style="text-align: center;">
             <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 4px;">vs QB</div>
-            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ pass_agg|round(2, 'common') }}</div>
-            <div style="font-size: 12px; color: var(--text-muted);">pts/week</div>
+            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ '%.2f'|format(pass_agg) if pass_agg is not none else '—' }}</div>
+            <div style="font-size: 12px; color: var(--text-muted);">pts/game</div>
         </div>
         <div style="text-align: center;">
             <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 4px;">vs RB</div>
-            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ rush_agg|round(2, 'common') }}</div>
-            <div style="font-size: 12px; color: var(--text-muted);">pts/week</div>
+            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ '%.2f'|format(rush_agg) if rush_agg is not none else '—' }}</div>
+            <div style="font-size: 12px; color: var(--text-muted);">pts/game</div>
         </div>
         <div style="text-align: center;">
             <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 4px;">vs WR</div>
-            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ rec_agg|round(2, 'common') }}</div>
-            <div style="font-size: 12px; color: var(--text-muted);">pts/week</div>
+            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ '%.2f'|format(rec_agg) if rec_agg is not none else '—' }}</div>
+            <div style="font-size: 12px; color: var(--text-muted);">pts/game</div>
         </div>
         <div style="text-align: center;">
             <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 4px;">vs TE</div>
-            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ te_agg|round(2, 'common') }}</div>
-            <div style="font-size: 12px; color: var(--text-muted);">pts/week</div>
+            <div style="font-size: 28px; font-weight: 700; color: var(--text);">{{ '%.2f'|format(te_agg) if te_agg is not none else '—' }}</div>
+            <div style="font-size: 12px; color: var(--text-muted);">pts/game</div>
         </div>
     </div>
 

@@ -18,13 +18,12 @@ def empty_cache():
 
 
 def test_warmed_pages_make_no_request():
-    row = {'player_id': '1', 'player_display_name': 'A', 'season_type': 'REG',
-           **{col: 5 for col, _ in api_frames.LEADERS.values()}}
-    with patch.object(c, 'get', side_effect=lambda path, **k: {'data': [
-            row if path == '/players/stats' else {'player_id': '1', 'headshot_url': 'u'}]}):
+    row = {'player_id': '1', 'player_name': 'A', 'value': 5, 'headshot_url': 'u'}
+    with patch.object(c, 'get', return_value={'data': [row]}):
         assert warm.warm(2026)
     with patch.object(c, 'get', side_effect=AssertionError('fetched')):
         assert len(api_frames.leaders(2026)) == len(api_frames.LEADERS)
+        assert len(api_frames.weekly_stats(2026)) == 1
 
 
 def test_failed_refresh_keeps_the_old_copy():

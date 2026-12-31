@@ -50,7 +50,7 @@ NP=/home/gin-g/miniforge3/pkgs/numpy-1.26.4-py310hb13e2d6_0/lib/python3.10/site-
 PYTHONPATH=.:$NP /home/gin-g/miniforge3/bin/python -m pytest tests/ -q
 ```
 
-44 tests, ~5 s. The same interpreter constraint as the sibling repos: the system Python's
+CI runs the same suite. ~5 s. The same interpreter constraint as the sibling repos: the system Python's
 sklearn/numpy pairing is broken and there is no network for pip, so `$NP` is a
 numpy 1.26 shim that has to sit ahead of it on the path.
 

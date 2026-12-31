@@ -25,7 +25,7 @@ jobs:
         run: pip install -r app/requirements.txt pytest
       - name: Run route tests
         working-directory: app
-        run: pytest tests/test_routes.py -v
+        run: pytest tests/ -v
 
   build-image-update-helm:
     runs-on: ubuntu-latest

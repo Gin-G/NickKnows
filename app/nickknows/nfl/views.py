@@ -1,13 +1,14 @@
 from flask import render_template, url_for, redirect, flash, request, session
 from nickknows import app
-from .plotting_functions import create_team_opportunity_plots, create_team_opportunity_plots_by_stat
 from . import nfl_api_client
 from . import api_frames
-import nflreadpy as nfl
 import pandas as pd
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from IPython.display import HTML
+from markupsafe import escape
 import os
 import json
 import time
@@ -132,11 +133,11 @@ SCHEDULE_COLUMNS = [
 
 def _fetch_schedule_df(selected_year, week):
     """Try the NFL-API for a week's schedule. Returns a DataFrame, or None on
-    failure / no_data (caller should fall back to the CSV path)."""
+    failure / no_data."""
     try:
         payload = nfl_api_client.get('/schedules/', season=selected_year, week=week)
     except nfl_api_client.NflApiError as e:
-        logger.warning(f"NFL-API schedule fetch failed, falling back to CSV: {e}")
+        logger.warning(f"NFL-API schedule fetch failed: {e}")
         return None
 
     if nfl_api_client.is_no_data(payload) or not payload.get('data'):
@@ -146,21 +147,18 @@ def _fetch_schedule_df(selected_year, week):
     df = df.reindex(columns=SCHEDULE_COLUMNS)
     df = df.loc[df['week'] == int(week)]
     # Empty after filtering means the payload wasn't shaped how we expect
-    # (or the week isn't loaded yet) — treat like no_data and use the CSV.
+    # (or the week isn't loaded yet) — treat like no_data.
     if df.empty:
         return None
     return df
 
 def _style_week_schedule(week_schedule, selected_year):
-    """Apply the shared rename/hide/format/highlight styling used by both the
-    NFL-API and CSV schedule sources."""
+    """Apply the shared rename/hide/format/highlight styling."""
     week_schedule = week_schedule.copy()
-    # NOTE: matches pre-migration behavior exactly (including embedding the
-    # whole game_id Series repr in the href) so both data sources render
-    # identically to what was there before. Not fixing here — out of scope.
-    url = f'<a href="https://www.nickknows.net/NFL/PbP/{week_schedule["game_id"]}?year={selected_year}">' + \
-          week_schedule['away_team'] + ' vs. ' + week_schedule['home_team'] + '</a>'
-    week_schedule['game_id'] = url
+    week_schedule['game_id'] = [
+        f'<a href="{url_for("game_pbp", game=g, year=selected_year)}">{away} vs. {home}</a>'
+        for g, away, home in zip(week_schedule['game_id'], week_schedule['away_team'],
+                                 week_schedule['home_team'])]
 
     week_schedule.loc[week_schedule["overtime"] == 0, "overtime"] = "No"
     week_schedule.loc[week_schedule["overtime"] == 1, "overtime"] = "Yes"
@@ -184,13 +182,8 @@ def schedule():
     week_schedule = _fetch_schedule_df(selected_year, week)
 
     if week_schedule is None:
-        try:
-            file_path = os.getcwd() + '/nickknows/nfl/data/' + str(selected_year) + '_schedule.csv'
-            schedule_csv = pd.read_csv(file_path, index_col=0)
-            week_schedule = schedule_csv.loc[schedule_csv['week'] == int(week)]
-        except FileNotFoundError:
-            flash(f'Schedule data for {selected_year} not found. Please update data.')
-            return redirect(url_for('NFL', year=selected_year))
+        flash(f'The {selected_year} week {week} schedule is not available right now.')
+        return redirect(url_for('NFL', year=selected_year))
 
     styled = _style_week_schedule(week_schedule, selected_year)
     return render_template('weekly.html',
@@ -215,11 +208,11 @@ ROSTER_COLUMNS = [
 
 def _fetch_roster_df(selected_year, team):
     """Try the NFL-API for a team's roster. Returns a DataFrame, or None on
-    failure / no_data (caller should fall back to the CSV path)."""
+    failure / no_data."""
     try:
         payload = nfl_api_client.get('/players/rosters', season=selected_year, team=team)
     except nfl_api_client.NflApiError as e:
-        logger.warning(f"NFL-API roster fetch failed, falling back to CSV: {e}")
+        logger.warning(f"NFL-API roster fetch failed: {e}")
         return None
 
     if nfl_api_client.is_no_data(payload) or not payload.get('data'):
@@ -229,25 +222,21 @@ def _fetch_roster_df(selected_year, team):
     df = df.reindex(columns=ROSTER_COLUMNS)
     df = df.loc[df['team'] == team]
     # Empty after filtering means the payload wasn't shaped how we expect —
-    # treat like no_data and use the CSV.
+    # treat like no_data.
     if df.empty:
         return None
     return df
 
 def _style_team_roster(team_roster, selected_year):
-    """Apply the shared dedup/rename/hide/format styling used by both the
-    NFL-API and CSV roster sources."""
+    """Apply the shared dedup/rename/hide/format styling."""
     team_roster = team_roster.drop_duplicates(
         subset=['player_name', 'jersey_number'],
         keep='first'
     )
 
-    # NOTE: matches pre-migration behavior exactly (including embedding the
-    # whole player_name Series repr in the href) so both data sources render
-    # identically to what was there before. Not fixing here — out of scope.
-    url = f'<a href="https://www.nickknows.net/NFL/Player/{team_roster["player_name"]}?year={selected_year}">' + \
-          team_roster['player_name'] + '</a>'
-    team_roster['player_name'] = url
+    team_roster['player_name'] = [
+        f'<a href="{escape(url_for("player_stats", name=n, year=selected_year))}">{escape(n)}</a>'
+        for n in team_roster['player_name'].fillna('')]
 
     team_roster.rename(columns={
         'depth_chart_position':'Position',
@@ -285,13 +274,8 @@ def roster(team,fullname):
     team_roster = _fetch_roster_df(selected_year, team)
 
     if team_roster is None:
-        try:
-            file_path = os.getcwd() + '/nickknows/nfl/data/' + str(selected_year) + '_rosters.csv'
-            roster_data = pd.read_csv(file_path, index_col=0)
-            team_roster = roster_data.loc[roster_data['team'] == team]
-        except FileNotFoundError:
-            flash(f'Roster data for {fullname} ({selected_year}) not found. Please update data.')
-            return redirect(url_for('NFL', year=selected_year))
+        flash(f'The {selected_year} {fullname} roster is not available right now.')
+        return redirect(url_for('NFL', year=selected_year))
 
     styled = _style_team_roster(team_roster, selected_year)
     return render_template('rosters.html',
@@ -655,26 +639,6 @@ def depth_chart(team, fullname):
                          available_years=available_years,
                          selected_year=selected_year)
 
-def _tableize(data):
-    """Normalize an API data payload into (columns, rows) for generic table
-    rendering. Handles list-of-dicts, a single dict (key/value rows), and
-    lists of scalars. Returns (None, None) when there's nothing tabular."""
-    if isinstance(data, dict):
-        rows = [[k.replace('_', ' ').title(), v] for k, v in data.items()]
-        return ['Field', 'Value'], rows
-    if isinstance(data, list) and data:
-        if all(isinstance(item, dict) for item in data):
-            columns = []
-            for item in data:
-                for key in item:
-                    if key not in columns:
-                        columns.append(key)
-            rows = [[item.get(col) for col in columns] for item in data]
-            display = [c.replace('_', ' ').title() for c in columns]
-            return display, rows
-        return ['Value'], [[item] for item in data]
-    return None, None
-
 # Current 32 franchises by division — stable structure for the coaches board.
 NFL_DIVISIONS = {
     'AFC': {
@@ -710,21 +674,14 @@ def _team_city(abbr, team_name):
 
 def _summarize_coach(row):
     """Flatten an NFL-API /coaches/ row into board-friendly fields."""
-    seasons = row.get('seasons') or []
-    total_wins = sum((s.get('wins') or 0) for s in seasons)
-    total_losses = sum((s.get('losses') or 0) for s in seasons)
-    latest = seasons[-1] if seasons else {}
-    latest_teams = latest.get('teams') or []
-    played = total_wins + total_losses
+    latest = (row.get('seasons') or [{}])[-1]
+    career = row.get('career') or {}
     return {
         'name': row.get('name'),
-        'is_active': bool(row.get('is_active')),
-        'team': latest_teams[0] if latest_teams else None,
+        'team': (latest.get('teams') or [None])[0],
         'latest_season': latest.get('season'),
-        'latest_record': latest.get('record'),
-        'total_wins': total_wins,
-        'total_losses': total_losses,
-        'win_pct': round(total_wins / played * 100, 1) if played else None,
+        'record': career.get('record'),
+        'win_pct': career.get('win_percentage'),
     }
 
 
@@ -736,7 +693,7 @@ def coaches():
     (home_coach/away_coach, latest week wins), so the board reflects that
     season's staff — including upcoming seasons whose games haven't been played
     yet (the /coaches/ endpoint only knows coaches from completed games).
-    Records are tallied from that season's completed games. A searchable list of
+    Records are the NFL-API's, as on the team pages. A searchable list of
     every other coach (from /coaches/, with career totals) follows.
     """
     available_years = get_available_years()
@@ -758,10 +715,8 @@ def coaches():
         logger.warning(f"NFL-API teams fetch failed: {e}")
 
     # Active board: each team's head coach for the selected season, taken from
-    # the schedule (present even before games are played). Tally W-L-T from
-    # completed games in the same pass.
+    # the schedule (present even before games are played).
     season_coach = {}     # abbr -> coach name (latest week wins)
-    season_record = {}    # abbr -> {'w','l','t'}
     try:
         sched = nfl_api_client.get('/schedules/', season=selected_year)
         for g in sorted(sched.get('data') or [], key=lambda x: (x.get('week') or 0)):
@@ -771,27 +726,11 @@ def coaches():
                 season_coach[ht] = hc
             if at and ac:
                 season_coach[at] = ac
-            hs, ascore = g.get('home_score'), g.get('away_score')
-            if hs is not None and ascore is not None:
-                for team, us, them in ((ht, hs, ascore), (at, ascore, hs)):
-                    if not team:
-                        continue
-                    rec = season_record.setdefault(team, {'w': 0, 'l': 0, 't': 0})
-                    if us > them:
-                        rec['w'] += 1
-                    elif us < them:
-                        rec['l'] += 1
-                    else:
-                        rec['t'] += 1
     except nfl_api_client.NflApiError as e:
         logger.warning(f"NFL-API schedules fetch failed for coaches board: {e}")
         error = 'Coach data is temporarily unavailable. Please try again shortly.'
 
-    def _fmt_record(abbr):
-        r = season_record.get(abbr)
-        if not r:
-            return None
-        return f"{r['w']}-{r['l']}-{r['t']}" if r['t'] else f"{r['w']}-{r['l']}"
+    records = api_frames.team_records(selected_year)
 
     # Build the conference → division → team-row board.
     board = []
@@ -803,7 +742,7 @@ def coaches():
                 'city': team_meta.get(abbr, {}).get('city', abbr),
                 'logo': team_meta.get(abbr, {}).get('logo'),
                 'coach_name': season_coach.get(abbr),
-                'record': _fmt_record(abbr),
+                'record': (records.get(abbr) or {}).get('record'),
             } for abbr in abbrs]
             div_list.append({'name': div_name, 'teams': rows})
         board.append({'conference': conf, 'divisions': div_list})
@@ -814,11 +753,7 @@ def coaches():
     try:
         payload = nfl_api_client.get('/coaches/')
         for row in (payload.get('data') or []):
-            if isinstance(row, str):
-                c = {'name': row, 'team': None, 'latest_season': None,
-                     'total_wins': 0, 'total_losses': 0, 'win_pct': None}
-            else:
-                c = _summarize_coach(row)
+            c = _summarize_coach(row)
             if c['name'] and c['name'] not in active_names:
                 former_coaches.append(c)
         former_coaches.sort(key=lambda c: c['name'])
@@ -833,55 +768,93 @@ def coaches():
                          years=available_years,
                          available_years=available_years)
 
+#: Coach page columns: header, where the number lives, how it prints.
+COACH_COLUMNS = [
+    ('Season', ('season',), '{}'), ('Team', ('team',), '{}'), ('Record', ('record',), '{}'),
+    ('Win %', ('win_percentage',), '{:.1f}'), ('Grade', ('win_letter_grade',), '{}'),
+    ('Pass %', ('offense', 'pass_rate'), '{:.1%}'),
+    ('EPA/play', ('offense', 'avg_epa_per_play'), '{:+.3f}'),
+    ('3rd down %', ('offense', 'third_down_conversion_rate'), '{:.1%}'),
+    ('4th down tries', ('offense', 'fourth_down_attempts'), '{}'),
+    ('4th down %', ('offense', 'fourth_down_conversion_rate'), '{:.1%}'),
+    ('Def EPA/play', ('defense', 'avg_epa_allowed_per_play'), '{:+.3f}'),
+    ('Def 3rd stops %', ('defense', 'third_down_stop_rate'), '{:.1%}'),
+    ('Sack %', ('defense', 'sack_rate'), '{:.1%}'),
+]
+
+
+def _coach_rows(grades, breakdown):
+    """One row per season, newest first, from the /grades and /breakdown payloads."""
+    plays = {}
+    for b in breakdown:
+        if (b.get('offense') or {}).get('total_plays'):
+            plays.setdefault(b.get('season'), b)
+    rows = []
+    for g in sorted(grades, key=lambda g: -g['season']):
+        season = {**plays.get(g['season'], {}), **g, 'team': '/'.join(g.get('teams') or [])}
+        row = []
+        for _, path, fmt in COACH_COLUMNS:
+            value = season
+            for key in path:
+                value = (value or {}).get(key)
+            row.append('—' if value is None else fmt.format(value))
+        rows.append(row)
+    return rows
+
+
 @app.route('/NFL/Coaches/<name>')
 def coach_detail(name):
-    """Coach detail combining the NFL-API's analysis/grades/tendencies/
-    breakdown endpoints. Sections that fail or have no data are skipped."""
+    """A coach's seasons: record and grade, and how his teams played."""
     available_years = get_available_years()
     selected_year = get_selected_year()
 
-    sections = []
-    for section in ['analysis', 'grades', 'tendencies', 'breakdown']:
+    def fetch(section, key):
         try:
-            payload = nfl_api_client.get(f'/coaches/{name}/{section}')
+            # An unfinished season is recomputed once a day, a second or two each.
+            payload = nfl_api_client.get_cached(f'/coaches/{name}/{section}', timeout=30)
         except nfl_api_client.NflApiError as e:
             logger.warning(f"NFL-API coach {section} fetch failed for {name}: {e}")
-            continue
-        if nfl_api_client.is_no_data(payload):
-            continue
-        columns, rows = _tableize(payload.get('data'))
-        if columns:
-            sections.append({'title': section.title(), 'columns': columns, 'rows': rows})
+            return []
+        return payload.get(key) or []
 
+    grades = fetch('grades', 'grades')
     return render_template('coach-detail.html',
                          name=name,
-                         sections=sections,
+                         columns=[c[0] for c in COACH_COLUMNS],
+                         rows=_coach_rows(grades, fetch('breakdown', 'data') if grades else []),
                          years=available_years,
                          available_years=available_years,
                          selected_year=selected_year)
 
+PBP_COLUMNS = {
+    'qtr': 'Qtr', 'time': 'Clock', 'posteam': 'Ball', 'down': 'Down', 'ydstogo': 'To go',
+    'yrdln': 'Spot', 'desc': 'Play', 'yards_gained': 'Yards', 'epa': 'EPA',
+    'total_away_score': 'Away', 'total_home_score': 'Home',
+}
+
 @app.route('/NFL/PbP/<game>')
 def game_pbp(game):
+    """Every play of one game, from NFL-API GET /pbp/."""
+    selected_year = get_selected_year()
     try:
-        selected_year = get_selected_year()
-        available_years = get_available_years()
-        file_path = os.getcwd() + '/nickknows/nfl/data/' + str(selected_year) + '_pbp_data.csv'
-        pbp_data = pd.read_csv(file_path, index_col=0)
-        game_data = pbp_data.loc[pbp_data['game_id'] == game]
-        game_data.rename(columns={'posteam':'Possession','defteam':'Defense','side_of_field':'Field Side','yardline_100':'Distance from EndZone','quarter_seconds_remaining':'Seconds left in Quarter','half_seconds_remaining':'Seconds left in Half','game_seconds_remaining':'Seconds left in Game','drive':'Drive #'}, inplace=True)
-        game_data = game_data.style.hide(axis="index")
-        game_data = game_data.set_table_attributes({'border-collapse' : 'collapse','border-spacing' : '0px'})
-        game_data = game_data.set_table_styles([{'selector': 'th', 'props' : 'background-color : gainsboro; color:black; border: 2px solid black;padding : 2.5px;margin : 0 auto; font-size : 12px'}])
-        game_data = game_data.set_properties(**{'background-color' : 'gainsboro', 'color' :'black', 'border': '2px solid black','padding' : '2.5px','margin' : '0 auto', 'font-size' : '12px'})
-        game_data = game_data.hide(['play_id','game_id','old_game_id','home_team','away_team','season_type','week','game_date','posteam_type','game_half','quarter_end','sp','qtr','goal_to_go','ydsnet','qb_kneel','qb_spike','qb_scramble'], axis="columns")
-        return render_template('pbp.html', 
-                             game_data = game_data.to_html(), 
-                             game = game,
-                             years=available_years,
-                             selected_year=selected_year)
-    except FileNotFoundError as e:
-        flash(f'Play-by-play data for {selected_year} not found.')
+        payload = nfl_api_client.get('/pbp/', timeout=30, game_id=game)
+    except nfl_api_client.NflApiError as e:
+        logger.warning(f"NFL-API play-by-play fetch failed for {game}: {e}")
+        payload = {}
+    if not payload.get('data'):
+        flash(f'Play-by-play for {game} is not available.')
         return redirect(url_for('NFL', year=selected_year))
+    plays = pd.DataFrame(payload['data']).reindex(columns=list(PBP_COLUMNS))
+    plays['epa'] = pd.to_numeric(plays['epa'], errors='coerce').round(2)
+    whole = ['qtr', 'down', 'ydstogo', 'yards_gained', 'total_away_score', 'total_home_score']
+    for col in whole:
+        plays[col] = pd.to_numeric(plays[col], errors='coerce').astype('Int64')
+    plays = plays.astype(object).where(plays.notna(), '').rename(columns=PBP_COLUMNS)
+    return render_template('pbp.html',
+                         game_data=plays.to_html(classes='table', index=False),
+                         game=game,
+                         years=get_available_years(),
+                         selected_year=selected_year)
 
 @app.route('/NFL/Player/<name>')
 def player_stats(name):
@@ -995,8 +968,7 @@ def team_schedule(team, fullname):
     try:
         selected_year = get_selected_year()
         available_years = get_available_years()
-        team_schedule_data = api_frames.team_schedule(team, selected_year,
-                                                      site='https://www.nickknows.net')
+        team_schedule_data = api_frames.team_schedule(team, selected_year)
         if team_schedule_data is None:
             flash(f'Team schedule for {fullname} ({selected_year}) is not available right now.')
             return redirect(url_for('NFL', year=selected_year))
@@ -1042,11 +1014,9 @@ def team_fpa(team, fullname):
             return redirect(url_for('NFL', year=selected_year))
         _team_fpa_plots(team, team_data, selected_year)
         
-        # Calculate position aggregates with error handling
-        pass_agg = team_data[team_data['position'] == 'QB']['fantasy_points_ppr'].mean() if len(team_data[team_data['position'] == 'QB']) > 0 else 0
-        rush_agg = team_data[team_data['position'] == 'RB']['fantasy_points_ppr'].mean() if len(team_data[team_data['position'] == 'RB']) > 0 else 0
-        rec_agg = team_data[team_data['position'] == 'WR']['fantasy_points_ppr'].mean() if len(team_data[team_data['position'] == 'WR']) > 0 else 0
-        te_agg = team_data[team_data['position'] == 'TE']['fantasy_points_ppr'].mean() if len(team_data[team_data['position'] == 'TE']) > 0 else 0
+        # Per game, all players at the position together: the league page's number.
+        allowed = api_frames.team_fpa(team, selected_year)
+        pass_agg, rush_agg, rec_agg, te_agg = (allowed[p] for p in ('QB', 'RB', 'WR', 'TE'))
         
         # Break down by position for detailed tables
         pass_data = team_data[team_data['position'] == 'QB'].style.hide(axis="index")
@@ -1078,48 +1048,22 @@ def team_fpa(team, fullname):
         flash(f'Error loading team FPA data for {fullname} ({selected_year}): {str(e)}')
         return redirect(url_for('NFL', year=selected_year))
     
-def _fetch_team_info_from_api(team, fullname):
-    """Try the NFL-API for team branding/division info. Returns a team_info
-    dict, or None on failure / no_data (caller should fall back to nfl_data_py)."""
-    team_mapping = {'LV': 'OAK', 'LAC': 'SD', 'LA': 'LAR'}
-    lookup_abbr = team_mapping.get(team, team)
-
+def _team_info(team):
+    """Name, division, colours and logo for one team, from NFL-API /teams/."""
+    info = {'abbr': team, 'name': get_team_fullname(team), 'division': 'NFL',
+            'primary_color': '#333333', 'secondary_color': None, 'logo': None}
     try:
-        payload = nfl_api_client.get(f'/teams/{lookup_abbr}')
+        rows = nfl_api_client.get_cached('/teams/', ttl=86400).get('data') or []
     except nfl_api_client.NflApiError as e:
-        logger.warning(f"NFL-API team info fetch failed, falling back to nfl_data_py: {e}")
-        return None
-
-    if nfl_api_client.is_no_data(payload):
-        return None
-
-    data = payload.get('data')
-    if isinstance(data, list):
-        data = data[0] if data else None
-    if not data:
-        return None
-
-    def field(*keys):
-        for key in keys:
-            value = data.get(key)
-            if value not in (None, ''):
-                return value
-        return None
-
-    conference = field('team_conf', 'conference', 'conf')
-    division_name = field('team_division', 'division_name')
-    division = f"{conference} {division_name}" if conference and division_name else (field('division') or 'NFL')
-    logo = field('team_logo_squared', 'logo', 'team_logo') or field('team_logo_espn', 'logo_espn')
-
-    return {
-        'abbr': team,
-        'name': fullname,
-        'division': division,
-        'primary_color': field('team_color', 'primary_color', 'color') or '#333333',
-        'secondary_color': field('team_color2', 'secondary_color', 'color2'),
-        'logo': logo or f'https://via.placeholder.com/120x120?text={team}',
-        'logo_espn': field('team_logo_espn', 'logo_espn')
-    }
+        logger.warning(f"NFL-API teams fetch failed: {e}")
+        return info
+    row = next((r for r in rows if r.get('team_abbr') == team), None)
+    if row:
+        info.update(division=row.get('team_division') or 'NFL',
+                    primary_color=row.get('team_color') or '#333333',
+                    secondary_color=row.get('team_color2'),
+                    logo=row.get('team_logo_espn'))
+    return info
 
 @app.route('/NFL/Team/<team>')
 def team_page(team):
@@ -1127,88 +1071,22 @@ def team_page(team):
     try:
         available_years = get_available_years()
         selected_year = get_selected_year()
-        fullname = get_team_fullname(team)
+        team_info = _team_info(team)
 
-        # Get team branding data (NFL-API first, nfl_data_py as fallback)
-        team_info = _fetch_team_info_from_api(team, fullname)
-        if team_info is None:
-            try:
-                import nfl_data_py as nfl_legacy
-                team_desc = nfl_legacy.import_team_desc()
-
-                # Map current team abbreviations to those in team_desc
-                team_mapping = {
-                    'LV': 'OAK',
-                    'LAC': 'SD',
-                    'LA': 'LAR'
-                }
-
-                lookup_abbr = team_mapping.get(team, team)
-                team_row = team_desc[team_desc['team_abbr'] == lookup_abbr]
-
-                if not team_row.empty:
-                    team_info = {
-                        'abbr': team,
-                        'name': fullname,
-                        'division': f"{team_row.iloc[0]['team_conf']} {team_row.iloc[0]['team_division']}",
-                        'primary_color': team_row.iloc[0]['team_color'] if pd.notna(team_row.iloc[0]['team_color']) else '#333333',
-                        'secondary_color': team_row.iloc[0]['team_color2'] if pd.notna(team_row.iloc[0]['team_color2']) else None,
-                        'logo': team_row.iloc[0]['team_logo_squared'] if pd.notna(team_row.iloc[0]['team_logo_squared']) else team_row.iloc[0]['team_logo_espn'],
-                        'logo_espn': team_row.iloc[0]['team_logo_espn'] if pd.notna(team_row.iloc[0]['team_logo_espn']) else None
-                    }
-                else:
-                    # Fallback
-                    team_info = {
-                        'abbr': team,
-                        'name': fullname,
-                        'division': 'NFL',
-                        'primary_color': '#333333',
-                        'secondary_color': None,
-                        'logo': f'https://via.placeholder.com/120x120?text={team}',
-                        'logo_espn': None
-                    }
-            except Exception as e:
-                logger.warning(f"Could not load team description: {str(e)}")
-                team_info = {
-                    'abbr': team,
-                    'name': fullname,
-                    'division': 'NFL',
-                    'primary_color': '#333333',
-                    'secondary_color': None,
-                    'logo': f'https://via.placeholder.com/120x120?text={team}',
-                    'logo_espn': None
-                }
-
-        # Schedule and record. The API's results carry is_home, which the
-        # worker's schedule file never had — the record used to fail here.
+        # Same source as the coaches board, so the two cannot disagree.
+        record = api_frames.team_records(selected_year).get(team) or {}
+        team_info['record'] = record.get('record', 'N/A')
+        team_info['games_played'] = record.get('games', 0)
         schedule_data = None
-        schedule_df = api_frames.team_schedule(team, selected_year,
-                                               site='https://www.nickknows.net')
+        schedule_df = api_frames.team_schedule(team, selected_year)
         if schedule_df is not None and len(schedule_df):
-            try:
-                schedule_df['result'] = pd.to_numeric(schedule_df['result'], errors='coerce')
-                home_wins = len(schedule_df[(schedule_df['is_home'] == True) & (schedule_df['result'] > 0)])
-                away_wins = len(schedule_df[(schedule_df['is_home'] == False) & (schedule_df['result'] < 0)])
-                total_wins = home_wins + away_wins
-                total_games = len(schedule_df)
-                team_info['record'] = f"{total_wins}-{total_games - total_wins}"
-                team_info['games_played'] = total_games
-                schedule_display = schedule_df[['week', 'game_id', 'away_score', 'home_score', 'result']].copy()
-                schedule_display = schedule_display.sort_values('week', ascending=False).head(5)
-                schedule_data = schedule_display.to_html(classes="table table-sm", index=False, escape=False)
-            except Exception as e:
-                logger.error(f"Error building schedule: {str(e)}")
-        else:
-            team_info['record'] = "N/A"
-            team_info['games_played'] = 0
+            schedule_data = (schedule_df[['week', 'game_id', 'away_score', 'home_score', 'result']]
+                             .sort_values('week', ascending=False).head(5)
+                             .to_html(classes="table table-sm", index=False, escape=False,
+                                      float_format='{:.0f}'.format))
 
         # FPA
-        fpa_summary = None
-        fpa_df = api_frames.points_allowed(team, selected_year)
-        if fpa_df is not None:
-            fpa_summary = {pos: round(fpa_df[fpa_df['position'] == pos]['fantasy_points_ppr'].mean(), 2)
-                           if len(fpa_df[fpa_df['position'] == pos]) else 0
-                           for pos in ('QB', 'RB', 'WR', 'TE')}
+        fpa_summary = api_frames.team_fpa(team, selected_year)
 
         # Roster
         roster_summary = None
@@ -1243,124 +1121,15 @@ def team_page(team):
     
 @app.route('/NFL/SnapCounts')
 def snap_counts_home():
-    """Enhanced snap counts overview page with team colors and logos"""
-    available_years = get_available_years()
-    selected_year = get_selected_year()
-    
-    try:
-        # Import team description data for colors and logos
-        import nfl_data_py as nfl_legacy
-        team_desc = nfl_legacy.import_team_desc()
-        
-        # Create team objects with all needed data
-        def create_team_data(row):
-            return {
-                'abbr': row['team_abbr'],
-                'name': row['team_name'],
-                'division': f"{row['team_conf']} {row['team_division']}",
-                'primary_color': row['team_color'] if pd.notna(row['team_color']) else '#333333',
-                'secondary_color': row['team_color2'] if pd.notna(row['team_color2']) else None,
-                'logo': row['team_logo_squared'] if pd.notna(row['team_logo_squared']) else row['team_logo_espn']
-            }
-        
-        # Organize teams by division
-        afc_east = []
-        afc_north = []
-        afc_south = []
-        afc_west = []
-        nfc_east = []
-        nfc_north = []
-        nfc_south = []
-        nfc_west = []
-        
-        # Map current team abbreviations to those in team_desc
-        team_mapping = {
-            'LV': 'OAK',  # Las Vegas Raiders were Oakland
-            'LAC': 'SD',  # Los Angeles Chargers were San Diego
-            'LA': 'LAR'   # Los Angeles Rams
-        }
-        
-        current_teams = get_all_teams()
-        
-        for team_abbr in current_teams:
-            # Use mapping if available, otherwise use the team abbreviation as-is
-            lookup_abbr = team_mapping.get(team_abbr, team_abbr)
-            
-            # Find team in description data
-            team_row = team_desc[team_desc['team_abbr'] == lookup_abbr]
-            
-            if team_row.empty:
-                # Fallback for teams not found
-                team_data = {
-                    'abbr': team_abbr,
-                    'name': get_team_fullname(team_abbr),
-                    'division': 'Unknown',
-                    'primary_color': '#333333',
-                    'secondary_color': None,
-                    'logo': 'https://via.placeholder.com/60x60?text=' + team_abbr
-                }
-            else:
-                team_data = create_team_data(team_row.iloc[0])
-                team_data['abbr'] = team_abbr  # Use current abbreviation for URLs
-                team_data['name'] = get_team_fullname(team_abbr)  # Use our full name mapping
-            
-            # Sort into divisions based on current team abbreviations
-            if team_abbr in ['BUF', 'MIA', 'NE', 'NYJ']:
-                afc_east.append(team_data)
-            elif team_abbr in ['BAL', 'CIN', 'CLE', 'PIT']:
-                afc_north.append(team_data)
-            elif team_abbr in ['HOU', 'IND', 'JAX', 'TEN']:
-                afc_south.append(team_data)
-            elif team_abbr in ['DEN', 'KC', 'LV', 'LAC']:
-                afc_west.append(team_data)
-            elif team_abbr in ['DAL', 'NYG', 'PHI', 'WAS']:
-                nfc_east.append(team_data)
-            elif team_abbr in ['CHI', 'DET', 'GB', 'MIN']:
-                nfc_north.append(team_data)
-            elif team_abbr in ['ATL', 'CAR', 'NO', 'TB']:
-                nfc_south.append(team_data)
-            elif team_abbr in ['ARI', 'LA', 'SEA', 'SF']:
-                nfc_west.append(team_data)
-        
-        # Sort teams within each division alphabetically
-        for division in [afc_east, afc_north, afc_south, afc_west, 
-                        nfc_east, nfc_north, nfc_south, nfc_west]:
-            division.sort(key=lambda x: x['name'])
-        
-        return render_template('snap-counts-home.html',
-                             years=available_years,
-                             selected_year=selected_year,
-                             afc_east=afc_east,
-                             afc_north=afc_north,
-                             afc_south=afc_south,
-                             afc_west=afc_west,
-                             nfc_east=nfc_east,
-                             nfc_north=nfc_north,
-                             nfc_south=nfc_south,
-                             nfc_west=nfc_west)
-                             
-    except Exception as e:
-        logger.error(f"Error loading team descriptions: {str(e)}")
-        # Fallback to simple team list if team_desc fails
-        teams = get_all_teams()
-        simple_teams = []
-        
-        for team in teams:
-            simple_teams.append({
-                'abbr': team,
-                'name': get_team_fullname(team),
-                'division': 'NFL',
-                'primary_color': '#333333',
-                'secondary_color': None,
-                'logo': f'https://via.placeholder.com/60x60?text={team}'
-            })
-        
-        return render_template('snap-counts-home.html',
-                             years=available_years,
-                             selected_year=selected_year,
-                             teams=simple_teams,
-                             error=True)
-    
+    """Snap counts overview: every team, by division."""
+    groups = {f'{conf}_{div}'.lower(): sorted((_team_info(t) for t in teams),
+                                              key=lambda t: t['name'])
+              for conf, divisions in NFL_DIVISIONS.items() for div, teams in divisions.items()}
+    return render_template('snap-counts-home.html',
+                         years=get_available_years(),
+                         selected_year=get_selected_year(),
+                         **groups)
+
 @app.route('/NFL/SnapCounts/<team>/<fullname>')
 def team_snap_counts(team, fullname):
     """Team-specific snap counts page with position-specific grouping"""
@@ -1629,6 +1398,8 @@ def player_snap_history(team, player_name):
                 'st_snaps': int(row['st_snaps']) if pd.notna(row['st_snaps']) else 0,
                 'st_pct': round(row['st_pct'] * 100, 1) if pd.notna(row['st_pct']) else 0.0,
             })
+            weekly_snaps[-1]['total_snaps'] = sum(
+                weekly_snaps[-1][k] for k in ('offense_snaps', 'defense_snaps', 'st_snaps'))
         
         weekly_snaps.sort(key=lambda x: x['week'])
         
@@ -1934,26 +1705,7 @@ def team_opportunities(team):
         
         logger.info(f"Loading team opportunities for {team} - {selected_year}")
         
-        # Get team info for styling
-        try:
-            team_desc = nfl.import_team_desc()
-            team_mapping = {'LV': 'OAK', 'LAC': 'SD', 'LA': 'LAR'}
-            lookup_abbr = team_mapping.get(team, team)
-            team_row = team_desc[team_desc['team_abbr'] == lookup_abbr]
-            
-            if not team_row.empty:
-                team_info = {
-                    'name': fullname,
-                    'primary_color': team_row.iloc[0]['team_color'] if pd.notna(team_row.iloc[0]['team_color']) else '#333333',
-                    'secondary_color': team_row.iloc[0]['team_color2'] if pd.notna(team_row.iloc[0]['team_color2']) else None,
-                    'logo': team_row.iloc[0]['team_logo_squared'] if pd.notna(team_row.iloc[0]['team_logo_squared']) else team_row.iloc[0]['team_logo_espn']
-                }
-            else:
-                team_info = None
-        except Exception as e:
-            logger.warning(f"Could not load team info: {e}")
-            team_info = None
-        
+        team_info = _team_info(team)
         opportunity_data = api_frames.opportunities(selected_year)
         trend_data = api_frames.opportunity_trends(selected_year)
         if opportunity_data is None or trend_data is None:
@@ -2096,10 +1848,6 @@ def update_opportunities():
     """Nothing to trigger: opportunity data comes from the NFL-API."""
     return redirect(url_for('opportunities_home'))
 
-def get_season_display_name(year):
-    """Format season display name"""
-    return f"{year-1}-{year} Season"
-    
 # Helper function to get team full names
 def get_team_fullname(team_code):
     """Convert team code to full name"""

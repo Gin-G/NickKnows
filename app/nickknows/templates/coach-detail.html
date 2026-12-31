@@ -11,37 +11,20 @@
         <a href="{{ url_for('coaches') }}">&larr; All Coaches</a>
     </p>
 
-    {% if not sections %}
-    <p class="text-muted">No data available for this coach yet.</p>
+    {% if not rows %}
+    <p class="text-muted">No data available for this coach right now.</p>
     {% else %}
-    {% for section in sections %}
-    <h2 style="margin-top: var(--space-xl);">{{ section.title }}</h2>
     <div class="table-wrapper">
         <table class="table">
-            <thead>
-                <tr>
-                    {% for col in section.columns %}
-                    <th>{{ col }}</th>
-                    {% endfor %}
-                </tr>
-            </thead>
+            <thead><tr>{% for col in columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
             <tbody>
-                {% for row in section.rows %}
-                <tr>
-                    {% for cell in row %}
-                    <td>
-                        {% if cell is none %}&mdash;
-                        {% elif cell is number and cell is not integer %}{{ '%.2f' | format(cell) }}
-                        {% else %}{{ cell }}
-                        {% endif %}
-                    </td>
-                    {% endfor %}
-                </tr>
+                {% for row in rows %}
+                <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    {% endfor %}
+    <p class="text-muted">Records are regular season. The grade comes from win rate, playoffs included.</p>
     {% endif %}
 </div>
 {% endblock %}

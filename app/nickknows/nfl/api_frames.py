@@ -14,6 +14,7 @@ caller says so on the page rather than falling back to a file nothing refreshes.
 import logging
 
 import pandas as pd
+from flask import url_for
 
 from . import nfl_api_client
 
@@ -63,18 +64,22 @@ def team_results(team, season):
     return _frame(f'/teams/{team}/results', season=season)
 
 
-def team_schedule(team, season, site=''):
-    """Completed games, game_id rendered as a link to the play-by-play page.
-
-    Same transformation the worker applied before writing the file.
-    """
+def team_schedule(team, season):
+    """Completed games, game_id rendered as a link to the play-by-play page."""
     df = team_results(team, season)
     if df is None:
         return None
     df = df.dropna(subset=['away_score']).sort_values('week')
-    df['game_id'] = ('<a href="' + site + '/NFL/PbP/' + df['game_id'] + '">'
-                     + df['away_team'] + ' vs. ' + df['home_team'] + '</a>')
+    df['game_id'] = [
+        f'<a href="{url_for("game_pbp", game=g, year=season)}">{away} vs. {home}</a>'
+        for g, away, home in zip(df['game_id'], df['away_team'], df['home_team'])]
     return df
+
+
+def team_records(season):
+    """abbr -> regular-season record, ties counted. Empty when the API has none."""
+    df = _frame('/teams/records', season=season)
+    return {} if df is None else {r['team']: r for r in df.to_dict('records')}
 
 
 def points_allowed(team, season):
@@ -101,6 +106,15 @@ def fpa_summary(season):
         return None
     return df.rename(columns={'team': 'Team Name', 'qb': 'QB', 'rb': 'RB',
                               'wr': 'WR', 'te': 'TE'})[['Team Name', 'QB', 'RB', 'WR', 'TE']]
+
+
+def team_fpa(team, season):
+    """One defense's row of `fpa_summary`: points allowed per game by position."""
+    df = fpa_summary(season)
+    row = None if df is None else df[df['Team Name'] == team]
+    if row is None or row.empty:
+        return dict.fromkeys(('QB', 'RB', 'WR', 'TE'))
+    return row.iloc[0].drop('Team Name').to_dict()
 
 
 def fpa_adjusted(season):
@@ -209,20 +223,12 @@ LEADERS = {
 
 
 def leaders(season, n=10):
-    """The home page's six top-10 tables, from regular-season weekly stats.
-
-    The worker's calculation exactly: filter to REG, sum by display name, take
-    the top ten, rename for display.
-    """
-    df = weekly_stats(season)
-    if df is None:
-        return None
-    if 'season_type' in df:
-        df = df[df['season_type'] == 'REG']
-    name = 'player_display_name' if 'player_display_name' in df else 'player_name'
+    """The home page's six top-10 tables, or None when any is unavailable."""
     out = {}
-    for key, (col, label) in LEADERS.items():
-        t = (df[df[col].notna()].groupby(name)[col].sum().reset_index()
-             .sort_values(col, ascending=False).head(n))
-        out[key] = t.rename(columns={name: 'Player Name', col: label})
+    for key, (stat, label) in LEADERS.items():
+        df = _frame('/stats/leaders/', season=season, stat=stat, limit=n)
+        if df is None:
+            return None
+        out[key] = df.rename(columns={'player_name': 'Player Name', 'value': label})[
+            ['Player Name', label]]
     return out
