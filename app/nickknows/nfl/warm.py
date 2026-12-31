@@ -1,7 +1,8 @@
 """Keeps the current season's player stats cached, so no visitor waits on them.
 
 The player pages need the whole season's weekly stats and rosters (~20 MB, 12+ s
-from the NFL-API), and /NFL its six leaderboards. A thread fetches them at startup
+from the NFL-API), /NFL its six leaderboards, and the
+opportunity pages a walk of the season's plays (15+ s). A thread fetches them at startup
 and every half hour. The entries outlive the interval, so a failed fetch or a short API
 outage leaves the last good copy serving.
 
@@ -16,7 +17,8 @@ from . import api_frames, nfl_api_client
 logger = logging.getLogger(__name__)
 
 REQUESTS = [('/players/stats', {}), ('/players/rosters', {})] + [
-    ('/stats/leaders/', {'stat': stat, 'limit': 10}) for stat, _ in api_frames.LEADERS.values()]
+    ('/stats/leaders/', {'stat': stat, 'limit': 10}) for stat, _ in api_frames.LEADERS.values()] + [
+    (f'/opportunities/{part}', {}) for part in ('weekly/', '', 'trends/')]
 INTERVAL = 1800
 KEEP = 2 * INTERVAL + 300
 RETRY = 60
